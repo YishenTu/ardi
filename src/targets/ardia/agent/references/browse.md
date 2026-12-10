@@ -7,15 +7,18 @@ Commands and details for ardia_exec beyond the browser section of your instructi
 - Selectors take CSS, `@e3`, `text=Save`, `role=button[name="Save"]`, `li:has-text("Ana")` and `li >> nth=2`. A plain label, name or placeholder works as the selector for fill, select, check and uncheck (`fill "Full name" "Ana Ruiz"`).
 - A line can carry its own flags (`click @e10 --no-changes`).
 - To look without acting: `find role button text --name Save` or `find role button is visible --name Save`. `find label "Terms" is checked` checks a box's state, and `is visible|enabled|checked <sel>` checks any element's. `snapshot find <query | /pattern/>` prints matching snapshot lines with 3 lines around each and where they sit.
-- `snapshot -i -u` adds link URLs; `snapshot -i --full` lists everything again instead of only what changed.
+- `snapshot -i -u` adds link URLs; `snapshot -i --full` lists everything again instead of only what changed. `snapshot -i --fold` folds repeated rows (a list's items, a table's lines) into one line each and keeps every ref; `--cached` reuses the last snapshot when the page hasn't changed.
+- `open <url> --with-snapshot` (with `--read` too) answers with the new page's folded interactive snapshot, so its refs are ready without another call.
+- `wait --text <t>` matches a substring (`--exact` the whole trimmed text); `wait --regex <re>` tests a regular expression; either can take a selector first to watch one element.
 
 ## Fields and moves
 
 - `fill` on a spreadsheet grid cell opens the cell's editor, sets it, commits and prints the new value (`… 250 (was 150)`): put every cell in one call. `edit-cell <cell> <value>` does the same in one step; `--commit tab` commits with Tab.
-- `select` on a typeahead or chip input types each value and clicks the match (`select @e5 "Priya Raman" alex@example.com`).
+- `select` on a typeahead or chip input types each value and clicks the match (`select @e5 "Priya Raman" alex@example.com`). On a `<select>` whose options share a value or label, `select <sel> --index 2` picks by 0-based position.
 - `drag @src @dst` puts the source where the target is (`--before`/`--after` picks the side). In a list the answer names its new place (`moved to 5 of 5 (was 4)`), so there's no need to read the list again.
-- `fill-otp <code>` fills a one-time code into split boxes or a one-time-code field. The current code of a saved login (see Signing in), typed only on its own sites: in a script, `await page.fillOtp({ profile: "<name>" })`. As a command line, `--profile` is refused as a launch flag.
+- `fill-otp <code>` fills a one-time code into split boxes or a one-time-code field. The current code of a saved login (see Signing in), typed only on its own sites: `fill-otp --profile <name>`, or in a script `await page.fillOtp({ profile: "<name>" })`.
 - Input is instant. `--humanize` on a line gives curved mouse paths, human press timing and per-character typing, for sites that reject instant input.
+- `screenshot [sel] shot.webp` (or `.jpg`) saves a smaller file than PNG: the extension picks the format.
 - `set viewport <w> <h>` works on a tab this chat opened and never showed, which then stays off-screen (`--show` or `set viewport reset` reloads it at its own size).
 
 ## Reading, in detail
@@ -24,7 +27,8 @@ Commands and details for ardia_exec beyond the browser section of your instructi
 - `read --links` patterns, like `links`, take `*` and `|` (`links 'pricing|security'`); `--list` prints just the URLs.
 - `read-urls <url> …` fetches up to 50 pages in parallel from inside the session's tab, logged in, without navigating it. It reads only what that page may read (its own site, and others that allow it); for the rest, use `read`. Without `-s <sel>`, chrome repeated across 3 or more pages is left out. With no session tab it fetches from the user's active tab: open or pick one first.
 - `query <sel> --fields name=h2,url=a@href` prints one JSON line per match (`@attr` reads an attribute; 50 rows by default, `--limit` up to 500). `query table` keys each row by the headers.
-- `read --http <url>` is a plain fetch, with no logins and no page scripts: faster on public docs, and the way to a site's public JSON API.
+- `read --http <url>` is a plain fetch, with no logins and no page scripts: faster on public docs, and the way to a site's public JSON API. `read --auto <url> …` does the same per page and fails one that needs scripts or a login (`auto_needs_browser`) or is a PDF: read those without `--auto`.
+- `--lean` on `read`, `open` or `tab new` skips images, fonts and media for faster text reads on heavy pages. `get texts|values|boxes <sel>` and `get attrs <sel> <name>` read up to 1,000 matches in one line: compare with `get count <sel>` and narrow the selector when there are more.
 - A `read` of named URLs gives each page's HTTP status when it has one. To keep a read's pages, add `--out <file>` (`read <url> … --out pages.json`); `snapshot`, `get` and `eval` take it too.
 - `read <url> --fast` tries what the site publishes for readers before scraping: the page as Markdown, a matching entry in its `llms.txt`, then `/.well-known/ard.json`, and only then the HTML. The answer names the method it used (`[read via readability from …]`). `--outline` and `--filter <pattern>` narrow it. Try it first on documentation sites.
 

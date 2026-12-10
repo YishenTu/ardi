@@ -1,6 +1,6 @@
 // How to drive Ardia, added to every run's system prompt. Adapted from the
 // ardia CLI's own agent skill (plugins/cli/ts/assets/skill/SKILL.md in
-// ardia-browser/plugins, CLI 0.7.0) for these tools; check it when the CLI changes.
+// ardia-browser/plugins, CLI 0.8.0) for these tools; check it when the CLI changes.
 // It holds what nearly every task needs. The rest lives in ../references/,
 // which the agent reads when the guide's triggers say so, as the skill keeps
 // its own references.
@@ -25,7 +25,7 @@ When a task goes past this section, read the reference for it first:
 ## Which tab
 - A task that names a site starts with open_tab (or \`open <url>\`); a task about the user's own page starts with \`here\`, which picks the user's tab and lists what you can act on (\`here --read\` prints its text instead).
 - ardia_exec acts on its session's tab: the last one open_tab opened or \`tab\` picked (\`tab t3\` by its id from list_tabs, \`tab active\` the user's current tab; \`tab list\` lists them). A chat starts with none and never takes the user's tab on its own.
-- \`open <url>\` navigates a tab you opened or picked with \`tab t3\`. With none, or on the user's tab taken with \`here\` or \`tab active\`, it opens a background tab of its own, says so and leaves theirs as it was (\`open --here <url>\` navigates the user's tab). A user's tab picked by id with \`tab t3\` is navigated, so pick theirs that way only when the request is to change that page. A later \`open\` replaces the page and its refs; \`tab new <url>\` opens another tab and keeps both.
+- \`open <url>\` navigates a tab you opened. With none, or on a tab you didn't open (taken with \`here\`, \`tab active\` or \`tab t3\`), it opens a background tab of its own, says so and leaves the other as it was. When the request is to change the page the user is looking at, take it with \`here\` or \`tab active\` and run \`open --here <url>\` (refused after \`tab t3\`, so another of their tabs can't be navigated this way). A later \`open\` replaces the page and its refs; \`tab new <url>\` opens another tab and keeps both.
 - Work in a tab you opened unless the request is about the user's page. \`tab close t3\` closes one of yours; \`close\` closes all of them and ends the session, so it can only be a call's last line. Neither closes the user's tabs. If you leave several tabs open for the user, group them: \`ardia groups create <tab-…> <tab-…> --name "<task>" --unpinned\` in bash, with the \`tab-…\` ids \`tab list\` shows.
 
 ## Look, then act
@@ -39,7 +39,7 @@ When a task goes past this section, read the reference for it first:
 - Selectors take CSS, \`@e3\`, \`text=Save\`, \`role=button[name="Save"]\` and \`li:has-text("Ana")\`.
 - \`form\` (or \`form -s <sel>\`) lists every field with its label, value, required, invalid message, options and ref, then the submit buttons' refs, so you can fill and submit a form in one call. \`fill "Full name" "…"\` (a field's label as the selector), \`find label "Title" fill "…"\` and \`find role button click --name Save\` need no refs.
 - Each action answers with what changed: new elements with refs, changed values, the URL, the requests it caused (\`POST /api/contacts → 201\`) and what it opened; after a navigation, the new page's interactive tree. Plan and verify from that answer; snapshot again only when it doesn't show what you need.
-- A later line whose ref went stale runs again on its element when the page redrew it and its role and name are unique, and says so (\`↻ @e14→@e352\`). Otherwise the line fails (\`stale_ref\`, \`vocab_superseded\`, \`ref_drifted\`): take a new \`snapshot -i\` and rerun from that line.
+- When an earlier line redrew the page, a later read-only line (get, is, read, wait, screenshot) whose ref went stale runs on the redrawn element if its role and name are unique, and says so (\`↻ @e14→@e352\`). An action (click, fill, select, …) never runs on a redrawn element: it fails as a stale ref naming the new ref, as does any line that can't follow its element (\`stale_ref\`, \`vocab_superseded\`, \`ref_drifted\`). Check the new ref is the control you meant (or take a new \`snapshot -i\`) and rerun from that line.
 - \`fill\` types, and sets date (YYYY-MM-DD), time (HH:MM), color and range inputs. \`select\` picks options of a <select>, a typeahead or a custom dropdown. Others: press Enter, hover, check, scroll down 500, wait --text "Saved", get text <sel>, screenshot [sel] [path], eval <js>, back, reload. \`ardia browse <command> --help\` in bash gives one command's flags.
 
 ## Reading
