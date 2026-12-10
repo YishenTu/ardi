@@ -236,7 +236,7 @@ $("schedule-suggest").addEventListener("click", () => void schedule.create());
 $("ardi-version").textContent = chrome.runtime.getManifest().version;
 $("settings-open").addEventListener("click", () => void settings.open());
 
-const picker = new ModelPicker($("options-toggle"), $("options"), $("options-tip"), {
+const picker = new ModelPicker($("options-toggle"), $("options"), {
   setModel: (provider, modelId) => pi.send({ kind: "set_model", provider, modelId }),
   setThinkingLevel: (level) => pi.send({ kind: "set_thinking_level", level }),
 });

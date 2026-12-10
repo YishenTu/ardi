@@ -11,23 +11,22 @@ export const LEVEL_NAMES: Record<ThinkingLevel, string> = {
   max: "Max",
 };
 
-// The composer button and the panel it opens (a popover, via
-// `popovertarget`) for choosing the model and effort. Picking sends the
-// change to pi; the panel stays open and updates when pi reports back.
+// The composer button, labelled with the current model and effort, and the
+// panel it opens (a popover, via `popovertarget`) for choosing them. Picking
+// sends the change to pi; the panel stays open and updates when pi reports back.
 export class ModelPicker {
   private state: ModelState = { models: [] };
 
   constructor(
     private readonly toggle: HTMLElement,
     private readonly panel: HTMLElement,
-    private readonly tip: HTMLElement,
     private readonly on: { setModel: (provider: string, id: string) => void; setThinkingLevel: (level: ThinkingLevel) => void },
   ) {
-    // Open above the composer, lined up with its right edge.
+    // Open above the composer, lined up with its left edge.
     panel.addEventListener("beforetoggle", (e) => {
       if (e.newState !== "open") return;
       const field = toggle.closest(".field")!.getBoundingClientRect();
-      panel.style.right = `${window.innerWidth - field.right}px`;
+      panel.style.left = `${field.left}px`;
       panel.style.bottom = `${window.innerHeight - field.top + 6}px`;
     });
     panel.addEventListener("toggle", (e) => {
@@ -40,9 +39,11 @@ export class ModelPicker {
     const model = this.currentModel();
     const levels = model?.thinkingLevels.some((l) => l !== "off") ? model.thinkingLevels : [];
     this.toggle.hidden = !state.models.length;
-    this.tip.textContent = model
-      ? [model.name, ...(levels.length ? [LEVEL_NAMES[state.thinkingLevel ?? "off"]] : [])].join(" · ")
-      : "Choose a model";
+    this.toggle.replaceChildren(
+      ...(model
+        ? [el("span", "model-name", model.name), ...(levels.length ? [el("span", "model-level", ` · ${LEVEL_NAMES[state.thinkingLevel ?? "off"]}`)] : [])]
+        : [el("span", "model-name", "Choose a model")]),
+    );
 
     this.panel.replaceChildren(el("h2", "", "Model"), this.models());
     if (levels.length) this.panel.append(el("div", "options-sep"), el("h2", "", "Effort"), this.effort(levels));

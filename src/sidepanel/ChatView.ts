@@ -16,8 +16,16 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 });
 
 // Answers can quote page content, so the HTML is always sanitized.
-function markdown(text: string): string {
-  return DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true }));
+// An answer's HTML, sanitized. Each table sits in a box of its own that
+// scrolls sideways when the table is wider than the panel.
+function markdown(text: string): DocumentFragment {
+  const html = DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true }), { RETURN_DOM_FRAGMENT: true });
+  for (const table of html.querySelectorAll("table")) {
+    const scroll = el("div", "table-scroll");
+    table.replaceWith(scroll);
+    scroll.append(table);
+  }
+  return html;
 }
 
 // Renders the conversation: history messages from pi's session file, then
@@ -205,7 +213,7 @@ export class ChatView {
     }
     this.tail.raw += content;
     if (type === "text") {
-      this.tail.el.innerHTML = markdown(this.tail.raw);
+      this.tail.el.replaceChildren(markdown(this.tail.raw));
       this.tail.el.dataset.raw = this.tail.raw;
     }
     else this.tail.el.querySelector(".step-body")!.textContent = this.tail.raw;
@@ -338,7 +346,7 @@ function foldWork(msg: HTMLElement, label: (Node | string)[], all = false) {
 
 function textBlock(content: string): HTMLElement {
   const node = el("div", "md");
-  node.innerHTML = markdown(content);
+  node.replaceChildren(markdown(content));
   node.dataset.raw = content;
   return node;
 }

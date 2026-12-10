@@ -6,7 +6,7 @@
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#make-it-yours">Make it yours</a> · <a href="#contributing">Contributing</a> · <a href="LICENSE">MIT</a></p>
 
-<p align="center"><img src=".github/assets/screenshot.webp" alt="Ardi in Ardia's side panel, introducing the page the user is on"></p>
+<p align="center"><img src=".github/assets/screenshot.webp" alt="Ardi in Ardia's side panel, drafting posts about the page the user is on"></p>
 
 <br>
 

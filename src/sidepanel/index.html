@@ -23,12 +23,13 @@
       </button>
     </header>
 
-    <div class="chats glass" id="chats" popover>
+    <div class="chats" id="chats" popover>
       <ul class="chat-list" id="chat-list"></ul>
     </div>
 
     <main class="history" id="history" aria-live="polite">
       <section class="empty" id="empty" hidden>
+        <img class="empty-mark" src="/icons/icon.svg" alt="" />
         <h1>Ardi</h1>
         <p>Ask about the page you're on, or have Ardi work across your tabs.</p>
         <div class="suggestions">
@@ -41,36 +42,36 @@
     </main>
 
     <form class="composer" id="composer">
-      <div class="dropup glass" id="slash" role="listbox" hidden></div>
-      <div class="dropup glass" id="tab-menu" role="listbox" hidden></div>
-      <div class="options-tip" id="options-tip" role="tooltip"></div>
-      <div class="field glass">
+      <div class="dropup" id="slash" role="listbox" hidden></div>
+      <div class="dropup" id="tab-menu" role="listbox" hidden></div>
+      <div class="field">
         <div class="drop-hint" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 10.5V3M5 6l3-3 3 3M3 10.5v2h10v-2" /></svg>Drop images to attach</div>
         <div class="queue" id="queue" hidden></div>
         <div class="attachments" id="attachments" hidden></div>
         <div class="input" id="input" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="Ask Ardi"></div>
         <div class="composer-bar">
-          <button type="button" class="icon-btn options-toggle" id="options-toggle" popovertarget="options" aria-label="Model and effort" aria-describedby="options-tip" hidden>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></svg>
+          <button type="button" class="model-pill" id="options-toggle" popovertarget="options" title="Model and effort" hidden></button>
+          <button type="submit" class="send" title="Send" aria-label="Send">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" /></svg>
           </button>
         </div>
       </div>
     </form>
 
-    <div class="options glass" id="options" popover></div>
+    <div class="options" id="options" popover></div>
 
     <div class="lightbox" id="lightbox" hidden><img alt="" /></div>
 
     <section class="settings schedule" id="schedule" hidden>
       <header class="bar">
-        <button class="icon-btn glass" id="schedule-back" title="Back" aria-label="Back">
+        <button class="icon-btn" id="schedule-back" title="Back" aria-label="Back">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 4 5.5 8l4 4" /></svg>
         </button>
-        <button class="icon-btn glass" id="job-new" title="New job" aria-label="New job">
+        <button class="icon-btn" id="job-new" title="New job" aria-label="New job">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
         </button>
-        <button class="icon-btn glass" id="job-pause" title="Pause" aria-label="Pause or resume" hidden></button>
-        <button class="icon-btn glass" id="job-delete" title="Delete" aria-label="Delete" hidden>
+        <button class="icon-btn" id="job-pause" title="Pause" aria-label="Pause or resume" hidden></button>
+        <button class="icon-btn" id="job-delete" title="Delete" aria-label="Delete" hidden>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" /></svg>
         </button>
       </header>
@@ -111,7 +112,7 @@
 
     <section class="settings" id="settings" hidden>
       <header class="bar">
-        <button class="icon-btn glass" id="settings-close" title="Back" aria-label="Back">
+        <button class="icon-btn" id="settings-close" title="Back" aria-label="Back">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 4 5.5 8l4 4" /></svg>
         </button>
       </header>
