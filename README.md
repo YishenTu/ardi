@@ -48,11 +48,10 @@ The installer puts Ardi in Ardia's plugins folder (`~/.config/ardia/plugins/ardi
 git clone https://github.com/YishenTu/ardi.git
 cd ardi
 bun install
-bun run build
-bun run host:install ardia
+bun run ardia
 ```
 
-Then turn on Ardi in Ardia's **Settings → Plugins** as above. Ardia loads plugins only from its plugins folder: after changes, `bun run ardia` builds Ardi and installs it there.
+`bun run ardia` builds Ardi and installs it in Ardia's plugins folder; run it again after each change, and Ardia reloads Ardi on its own. Turn on Ardi in Ardia's **Settings → Plugins** as above.
 
 ## Make it yours
 
@@ -64,13 +63,13 @@ Then turn on Ardi in Ardia's **Settings → Plugins** as above. Ardia loads plug
 | **Skills** | Drop them in `~/.ardi/.agents/skills/`; they show up in your next new chat. |
 | **Which Pi** | Set the Pi CLI path in Settings (the sliders button); leave it empty to use the Pi the installer found. |
 
-Rebuild after editing the prompt or tools, then reload the extension.
+After editing the prompt or tools, run `bun run ardia` (for Chrome, `bun run build`, then reload the extension).
 
 ## Chrome support
 
 Download and extract `ardi-chrome-<version>.zip` from [Releases](https://github.com/YishenTu/ardi/releases), then run `node install-host.mjs chrome` inside it. Requires Node and Pi, as above.
 
-Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder printed by the installer. For a source build, run `bun run host:install chrome` and load `dist/chrome/` instead.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder printed by the installer. For a source build, run `bun run build` and `bun run host:install chrome`, and load `dist/chrome/` instead.
 
 For Ardi to install userscripts, open Ardi's **Details** in `chrome://extensions` and turn on **Allow User Scripts**.
 
