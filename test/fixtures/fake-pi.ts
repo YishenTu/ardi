@@ -50,6 +50,8 @@ let sessionFile = flag >= 0 ? args[flag + 1] : newSessionFile();
 let lastId: string | null = null;
 let model = { provider: "fake", id: "m1" };
 let thinkingLevel = "medium";
+// Replies so far; each fills a tenth of the context window.
+let replies = 0;
 
 type Queued = { text: string; images?: Record<string, unknown>[] };
 let running = false;
@@ -90,6 +92,8 @@ function handle(command: Record<string, any>): unknown {
     case "set_thinking_level":
       thinkingLevel = command.level;
       return {};
+    case "get_session_stats":
+      return { contextUsage: { tokens: replies * 1000, contextWindow: 10000, percent: replies * 10 } };
     case "prompt":
       if (command.message === "handled:command") return { disposition: "handled" };
       if (running) {
@@ -209,6 +213,7 @@ async function turn(text: string, images?: Record<string, unknown>[], queued?: Q
   send({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: reply } });
   const message = { role: "assistant", content: [{ type: "text", text: reply }], usage: { output: 3 }, stopReason: "stop", timestamp: Date.now() };
   save(message);
+  replies++;
   send({ type: "message_end", message });
   send({ type: "turn_end", message, toolResults: [] });
   send({ type: "agent_end", messages: [user, message], willRetry: false });

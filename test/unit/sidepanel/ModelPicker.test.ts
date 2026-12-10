@@ -20,7 +20,7 @@ const STATE: ModelState = {
 beforeEach(() => {
   loadPanel();
   picked = [];
-  picker = new ModelPicker($("options-toggle"), $("options"), {
+  picker = new ModelPicker($("options-toggle"), $("options"), $("context-meter"), {
     setModel: (provider, id) => picked.push(`${provider}/${id}`),
     setThinkingLevel: (level: ThinkingLevel) => picked.push(level),
   });
@@ -47,6 +47,17 @@ describe("ModelPicker", () => {
     button("Opus").click();
     button("High").click();
     expect(picked).toEqual(["openai/gpt", "low"]);
+  });
+
+  test("beside the button, how full the context window is, once the chat has used any", () => {
+    picker.render(STATE);
+    expect($("context-meter").hidden).toBe(true);
+    picker.render({ ...STATE, context: { percent: 0, tokens: 0, window: 200000 } });
+    expect($("context-meter").hidden).toBe(true);
+    picker.render({ ...STATE, context: { percent: 31.6, tokens: 63200, window: 200000 } });
+    expect($("context-meter").hidden).toBe(false);
+    expect($("context-meter").textContent).toBe("32%");
+    expect($("context-meter").title).toBe("Context: 63k of 200k tokens");
   });
 
   test("a model without thinking shows no effort control", () => {

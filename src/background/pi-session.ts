@@ -89,7 +89,8 @@ function isDraft(meta: SessionMeta): boolean {
 
 function opened(meta: SessionMeta): Chat {
   return {
-    meta, history: isDraft(meta) ? [] : null, live: [], model: lastModel, commands: lastCommands, connection: { state: "down" },
+    // The last chat's context usage isn't this one's.
+    meta, history: isDraft(meta) ? [] : null, live: [], model: { ...lastModel, context: undefined }, commands: lastCommands, connection: { state: "down" },
   };
 }
 

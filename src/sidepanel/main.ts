@@ -236,7 +236,7 @@ $("schedule-suggest").addEventListener("click", () => void schedule.create());
 $("ardi-version").textContent = chrome.runtime.getManifest().version;
 $("settings-open").addEventListener("click", () => void settings.open());
 
-const picker = new ModelPicker($("options-toggle"), $("options"), {
+const picker = new ModelPicker($("options-toggle"), $("options"), $("context-meter"), {
   setModel: (provider, modelId) => pi.send({ kind: "set_model", provider, modelId }),
   setThinkingLevel: (level) => pi.send({ kind: "set_thinking_level", level }),
 });
@@ -268,6 +268,11 @@ $("new").addEventListener("click", () => {
   input.focus();
 });
 $("restart").addEventListener("click", () => pi.send({ kind: "restart" }));
+// Shown while pi works (see .stop in style.css); Esc does the same.
+$("stop").addEventListener("click", () => {
+  pi.send({ kind: "abort" });
+  input.focus();
+});
 chats.addEventListener("toggle", (e) => {
   chatsToggle.setAttribute("aria-expanded", String(e.newState === "open"));
 });

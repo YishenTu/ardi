@@ -22,6 +22,9 @@ type PiState = {
   thinkingLevel?: ThinkingLevel;
 };
 
+// The part of pi's `get_session_stats` the chat shows.
+type PiStats = { contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null } };
+
 // Not started; starting (its launch is the first step in line); pi's
 // process; then stopped for good (shut down, or a fatal error), after which
 // nothing more is started, sent or reported.
@@ -131,6 +134,8 @@ export class PiSession {
       this.input.observe(event, () => {
         for (const chunk of normalizePiRPCEvent(event, normalization)) this.send({ type: "chunk", chunk });
       });
+      // A reply or a compaction changes how full the context window is.
+      if (event.type === "agent_end" || event.type === "compaction_end") void this.emitModel();
     });
     proc.onClose((error) => this.fail(error ?? new Error("pi exited"), proc.stderrSnapshot));
     this.phase = { state: "running", process: proc, transport };
@@ -162,18 +167,25 @@ export class PiSession {
       throw new Error(`pi opened ${state.sessionFile ?? "no session file"} instead of ${resumeFile}`);
     }
     const history = state.sessionFile && existsSync(state.sessionFile) ? await readPiHistory(state.sessionFile) : [];
-    this.send({ type: "ready", sessionFile: state.sessionFile, history, model: this.modelState(state), commands: this.commands });
+    this.send({ type: "ready", sessionFile: state.sessionFile, history, model: this.modelState(state, await this.context()), commands: this.commands });
   }
 
-  // Reads back what pi settled on: setting a model can also change the thinking level.
+  // Reads back what pi settled on: setting a model can also change the
+  // thinking level, and the context window with it.
   private async emitModel(): Promise<void> {
-    const state = await this.transport?.request<PiState>("get_state").catch(() => undefined);
-    if (state) this.send({ type: "model", model: this.modelState(state) });
+    const [state, context] = await Promise.all([this.transport?.request<PiState>("get_state").catch(() => undefined), this.context()]);
+    if (state) this.send({ type: "model", model: this.modelState(state, context) });
   }
 
-  private modelState(state: PiState): ModelState {
+  private async context(): Promise<ModelState["context"]> {
+    const usage = (await this.transport?.request<PiStats>("get_session_stats").catch(() => undefined))?.contextUsage;
+    if (typeof usage?.percent !== "number" || typeof usage.tokens !== "number") return undefined;
+    return { percent: usage.percent, tokens: usage.tokens, window: usage.contextWindow };
+  }
+
+  private modelState(state: PiState, context: ModelState["context"]): ModelState {
     const current = state.model && { provider: state.model.provider, id: state.model.id };
-    return { models: this.models, current, thinkingLevel: state.thinkingLevel };
+    return { models: this.models, current, thinkingLevel: state.thinkingLevel, ...(context && { context }) };
   }
 
   private notice(error: unknown): void {

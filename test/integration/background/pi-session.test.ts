@@ -231,6 +231,14 @@ describe("background pi session", () => {
     expect(await store.listSessions()).toHaveLength(1);
   });
 
+  test("a new chat doesn't show the last chat's context usage before its own pi reports", async () => {
+    await storedChat();
+    fromBridge({ type: "model", model: { models: [], context: { percent: 40, tokens: 4000, window: 10000 } } });
+    expect(last("model")?.model.context?.percent).toBe(40);
+    await pi.newSession();
+    expect(last("replay")!.model.context).toBeUndefined();
+  });
+
   test("a new chat asked for while the first message is still being stored opens after it", async () => {
     await Promise.all([pi.prompt("first"), pi.newSession()]);
     expect((await store.listSessions()).map((chat) => chat.title)).toEqual(["first"]);

@@ -376,16 +376,21 @@ a.tab-chip:hover { box-shadow: 2px 2px 0 var(--edge); }
 .field .input { min-height: 22px; max-height: 200px; overflow-y: auto; outline: 0; font-size: 14px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .field .input:empty::before { content: attr(data-placeholder); font: italic 15px var(--serif); color: var(--pencil); pointer-events: none; }
 .composer-bar { display: flex; align-items: center; gap: 6px; margin: 10px -12px 0 -14px; padding: 6px 8px 6px 8px; border-top: 1px dotted var(--rule); }
-.model-pill { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 26px; padding: 0 6px; white-space: nowrap; border-radius: 3px; font: 600 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
-.model-pill::after { content: ""; flex: none; width: 10px; height: 10px; background: var(--pencil); mask: var(--chevron); }
+.model-pill { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; white-space: nowrap; border-radius: 3px; font: 600 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
 .model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .model-level { flex: none; font-weight: 400; color: var(--pencil); }
 .model-pill:hover, body:has(.options:popover-open) .model-pill { background: var(--paper-2); }
-.send { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; border: 1px solid var(--edge); border-radius: 3px; background: var(--sun); color: #16130f; box-shadow: 2px 2px 0 var(--edge); transition: transform 0.08s, box-shadow 0.08s; }
-.send svg { stroke-width: 2.2; }
-.send:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--edge); }
-.send:active { transform: translate(2px, 2px); box-shadow: none; }
-.field:has(.input:empty):not(:has(.attachment)) .send { border-color: var(--rule); background: transparent; color: var(--pencil); box-shadow: none; transform: none; cursor: default; }
+/* How full the context window is, as a percent. Highlighted when it's
+   nearly full and pi will soon compact. */
+.context-meter { flex: none; margin-left: 4px; padding: 0 4px; font: 500 10.5px/16px var(--mono); color: var(--pencil); font-variant-numeric: tabular-nums; cursor: default; }
+.context-meter[data-level="high"] { background: var(--marker); color: var(--on-marker); }
+/* Stop: shown only while pi works, which is while the run's "Working…"
+   line is in the conversation. */
+.stop { display: none; flex: none; place-items: center; width: 28px; height: 28px; margin-left: auto; border: 1px solid var(--edge); border-radius: 3px; background: var(--sun); box-shadow: 2px 2px 0 var(--edge); transition: transform 0.08s, box-shadow 0.08s; }
+.stop::before { content: ""; width: 9px; height: 9px; border-radius: 1px; background: #16130f; }
+body:has(.history .working) .stop { display: grid; }
+.stop:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--edge); }
+.stop:active { transform: translate(2px, 2px); box-shadow: none; }
 
 .dropup { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 10px); max-height: min(300px, 50vh); padding: 4px; overflow-y: auto; scrollbar-width: none; }
 .dropup-item { display: flex; align-items: baseline; gap: 10px; padding: 6px 8px; border-radius: 2px; cursor: pointer; }
