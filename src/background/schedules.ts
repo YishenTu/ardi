@@ -1,7 +1,8 @@
 import type { ModelState } from "../chat";
 import { describeWhen, nextRun, type CheckBack, type Job, type JobDraft, type Scheduled, type ScheduleRequest } from "../schedule";
+import { durable } from "./durable";
 
-// Jobs and check-backs, in chrome.storage.local, each with a chrome.alarms
+// Jobs and check-backs, in durable storage (durable.ts), each with a chrome.alarms
 // alarm for its next run. Storage is the record; alarms are re-armed from it when
 // the browser starts. The background's alarm listener asks `due` whether to
 // run a job, and pi-session runs it.
@@ -24,8 +25,8 @@ function inOrder<T>(run: () => Promise<T>): Promise<T> {
 
 // Everything stored: jobs and check-backs.
 async function listScheduled(): Promise<Scheduled[]> {
-  const { [KEY]: all = [] } = await chrome.storage.local.get(KEY);
-  return all as Scheduled[];
+  const all = await durable().get(KEY);
+  return Array.isArray(all) ? (all as Scheduled[]) : [];
 }
 
 // Jobs only: what the Scheduled view and schedule_job list.
@@ -34,7 +35,7 @@ export async function scheduledJobs(): Promise<Job[]> {
 }
 
 async function store(all: Scheduled[]): Promise<void> {
-  await chrome.storage.local.set({ [KEY]: all });
+  await durable().set(KEY, all);
 }
 
 async function arm(s: Scheduled): Promise<void> {

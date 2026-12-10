@@ -18,7 +18,7 @@ let pi: Background;
 let copies = 0;
 
 beforeEach(async () => {
-  setTarget({ nativeHost: "com.ardi.chrome.test", connectBrowser });
+  setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.chrome.test"), connectBrowser });
   for (const chat of await store.listSessions()) await store.deleteSession(chat.id);
   pi = (await import(`../../../../../src/background/pi-session.ts?chrome=${copies++}`)) as Background;
 });

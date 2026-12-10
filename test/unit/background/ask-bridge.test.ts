@@ -4,7 +4,7 @@ import { chromeFake } from "../../support/chrome";
 import { askBridge } from "../../../src/background/ask-bridge";
 import { setTarget } from "../../../src/background/target";
 
-beforeEach(() => setTarget({ nativeHost: "com.ardi.test" }));
+beforeEach(() => setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.test") }));
 
 // An older bridge ignores requests it doesn't know and stays connected.
 test("gives up on a bridge that never answers, and lets it go", async () => {

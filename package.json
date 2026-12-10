@@ -15,6 +15,8 @@
     "zip": "bun run build && bun scripts/zip.ts",
     "host:install": "bun scripts/install-host.ts",
     "build:ardia": "ARDI_BUILD_TARGET=ardia vite build",
+    "deploy": "bun scripts/deploy.ts",
+    "ardia": "bun run --silent build:ardia --logLevel warn && bun scripts/install-host.ts ardia",
     "build:chrome": "ARDI_BUILD_TARGET=chrome vite build",
     "dev:chrome": "ARDI_BUILD_TARGET=chrome vite build --watch --mode development",
     "release:package": "bun run build && bun scripts/package-release.ts"

@@ -1,9 +1,11 @@
 import type { SessionMeta } from "../panel-protocol";
+import { target, type KeyValueStorage } from "./target";
 
-// IndexedDB storage for Ardi's chat list. Lives in the service worker.
-// Only metadata: the conversation itself is in pi's session file.
+// Ardi's chat list: in the target's storage if it has one, else IndexedDB
+// in the service worker. Only metadata: the conversation itself is in pi's
+// session file.
 //
-//   sessions: SessionMeta, keyed by an auto-increment id
+//   IndexedDB sessions: SessionMeta, keyed by an auto-increment id
 const DB_NAME = "ardi";
 const DB_VERSION = 3;
 
@@ -38,35 +40,97 @@ function result<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+type Sessions = {
+  list(): Promise<SessionMeta[]>;
+  get(id: number): Promise<SessionMeta | undefined>;
+  put(meta: SessionMeta): Promise<void>;
+  add(meta: Omit<SessionMeta, "id">): Promise<SessionMeta>;
+  delete(id: number): Promise<void>;
+};
+
+const indexedDb: Sessions = {
+  async list() {
+    const tx = (await db()).transaction("sessions");
+    return (await result(tx.objectStore("sessions").index("updatedAt").getAll())) as SessionMeta[];
+  },
+  async get(id) {
+    const tx = (await db()).transaction("sessions");
+    return result(tx.objectStore("sessions").get(id));
+  },
+  async put(meta) {
+    const tx = (await db()).transaction("sessions", "readwrite");
+    tx.objectStore("sessions").put(meta);
+    await done(tx);
+  },
+  async add(meta) {
+    const tx = (await db()).transaction("sessions", "readwrite");
+    const id = (await result(tx.objectStore("sessions").add(meta))) as number;
+    await done(tx);
+    return { ...meta, id };
+  },
+  async delete(id) {
+    const tx = (await db()).transaction("sessions", "readwrite");
+    tx.objectStore("sessions").delete(id);
+    await done(tx);
+  },
+};
+
+// The list as one value under one key, with the next id. Changes run one at
+// a time, so two can't overwrite each other's.
+const KEY = "sessions";
+type Stored = { nextId: number; sessions: SessionMeta[] };
+let changes: Promise<unknown> = Promise.resolve();
+
+function keyValue(storage: KeyValueStorage): Sessions {
+  const read = async (): Promise<Stored> => {
+    const stored = (await storage.get(KEY)) as Stored | undefined;
+    return stored && Array.isArray(stored.sessions) ? stored : { nextId: 1, sessions: [] };
+  };
+  const change = <T>(run: (stored: Stored) => [Stored, T]): Promise<T> => {
+    const done = changes.then(async () => {
+      const [next, value] = run(await read());
+      await storage.set(KEY, next);
+      return value;
+    });
+    changes = done.catch(() => undefined);
+    return done;
+  };
+  return {
+    list: async () => [...(await read()).sessions].sort((a, b) => a.updatedAt - b.updatedAt),
+    get: async (id) => (await read()).sessions.find((meta) => meta.id === id),
+    put: (meta) => change((stored) => [{ ...stored, sessions: [...stored.sessions.filter((m) => m.id !== meta.id), meta] }, undefined]),
+    add: (meta) => change((stored) => {
+      const added = { ...meta, id: stored.nextId };
+      return [{ nextId: stored.nextId + 1, sessions: [...stored.sessions, added] }, added];
+    }),
+    delete: (id) => change((stored) => [{ ...stored, sessions: stored.sessions.filter((m) => m.id !== id) }, undefined]),
+  };
+}
+
+function sessions(): Sessions {
+  const storage = target().storage;
+  return storage ? keyValue(storage) : indexedDb;
+}
+
 // Newest first.
 export async function listSessions(): Promise<SessionMeta[]> {
-  const tx = (await db()).transaction("sessions");
-  const rows = await result(tx.objectStore("sessions").index("updatedAt").getAll());
-  return (rows as SessionMeta[]).reverse();
+  return (await sessions().list()).reverse();
 }
 
-export async function getSession(id: number): Promise<SessionMeta | undefined> {
-  const tx = (await db()).transaction("sessions");
-  return result(tx.objectStore("sessions").get(id));
+export function getSession(id: number): Promise<SessionMeta | undefined> {
+  return sessions().get(id);
 }
 
-export async function putSession(meta: SessionMeta): Promise<void> {
-  const tx = (await db()).transaction("sessions", "readwrite");
-  tx.objectStore("sessions").put(meta);
-  await done(tx);
+export function putSession(meta: SessionMeta): Promise<void> {
+  return sessions().put(meta);
 }
 
 // Inserts a new session and returns it with its assigned id.
-export async function addSession(meta: Omit<SessionMeta, "id">): Promise<SessionMeta> {
-  const tx = (await db()).transaction("sessions", "readwrite");
-  const id = (await result(tx.objectStore("sessions").add(meta))) as number;
-  await done(tx);
-  return { ...meta, id };
+export function addSession(meta: Omit<SessionMeta, "id">): Promise<SessionMeta> {
+  return sessions().add(meta);
 }
 
 // Removes Ardi's entry only; pi's session file stays.
-export async function deleteSession(id: number): Promise<void> {
-  const tx = (await db()).transaction("sessions", "readwrite");
-  tx.objectStore("sessions").delete(id);
-  await done(tx);
+export function deleteSession(id: number): Promise<void> {
+  return sessions().delete(id);
 }

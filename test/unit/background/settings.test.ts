@@ -5,7 +5,7 @@ import { checkPi, loadSettings, setPiPath } from "../../../src/background/settin
 import { setTarget } from "../../../src/background/target";
 
 const NATIVE_HOST = "com.ardi.test";
-beforeEach(() => setTarget({ nativeHost: NATIVE_HOST }));
+beforeEach(() => setTarget({ connectBridge: () => chrome.runtime.connectNative(NATIVE_HOST) }));
 
 // A bridge that answers check_pi: paths in `working` run, others fail.
 function bridgeThatChecks(working: string[]) {

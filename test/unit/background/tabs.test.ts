@@ -8,13 +8,13 @@ const NATIVE_HOST = "com.ardi.test";
 
 describe("mentionableTabs", () => {
   test("a target that doesn't narrow tabs allows every tab without starting a bridge", async () => {
-    setTarget({ nativeHost: NATIVE_HOST });
+    setTarget({ connectBridge: () => chrome.runtime.connectNative(NATIVE_HOST) });
     expect(await mentionableTabs()).toBeNull();
     expect(chromeFake.nativePorts).toEqual([]);
   });
 
   test("a target that narrows tabs asks a short-lived bridge for them", async () => {
-    setTarget({ nativeHost: NATIVE_HOST, narrowsTabs: true });
+    setTarget({ connectBridge: () => chrome.runtime.connectNative(NATIVE_HOST), narrowsTabs: true });
     chromeFake.onConnectNative = (port: FakePort) => {
       port.onPost = () => queueMicrotask(() => port.receive({ type: "tabs", tabs: [{ title: "A", url: "https://a.test/" }] }));
     };
@@ -25,7 +25,7 @@ describe("mentionableTabs", () => {
   });
 
   test("allows every tab when the bridge can't start", async () => {
-    setTarget({ nativeHost: NATIVE_HOST, narrowsTabs: true });
+    setTarget({ connectBridge: () => chrome.runtime.connectNative(NATIVE_HOST), narrowsTabs: true });
     chromeFake.onConnectNative = (port) => queueMicrotask(() => port.close("Specified native messaging host not found."));
     expect(await mentionableTabs()).toBeNull();
   });

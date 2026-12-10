@@ -22,10 +22,11 @@
 ## How it works
 
 ```
-side panel ⇄ background worker ⇄ native messaging ⇄ bridge (node) ⇄ pi --mode rpc
+Ardia:  side panel ⇄ background worker ⇄ Ardi's Ardia plugin ⇄ bridge (node) ⇄ pi --mode rpc
+Chrome: side panel ⇄ background worker ⇄ native messaging    ⇄ bridge (node) ⇄ pi --mode rpc
 ```
 
-Extensions can't start local programs, so a small bridge runs Pi and streams its events back. Pi's session files under `~/.pi/agent/sessions` are the record of each chat; the extension only keeps the chat list. One build puts all of it in `dist/ardia/`: the extension, the bridge and Pi's setup. Chrome gets its own copy in `dist/chrome/`.
+Extensions can't start local programs, so a small bridge runs Pi and streams its events back. In Ardia, Ardi is a plugin: it bundles the extension and runs the bridge, and keeps the chat list, settings and scheduled jobs. In Chrome, the browser runs the bridge as a native host. Pi's session files under `~/.pi/agent/sessions` are the record of each chat. One build puts all of it in `dist/ardia/`: the plugin, its extension in `ext/`, the bridge and Pi's setup. Chrome gets its own copy in `dist/chrome/`.
 
 ## Quick start
 
@@ -39,7 +40,7 @@ Download `ardi-ardia-<version>.zip` from [Releases](https://github.com/YishenTu/
 node install-host.mjs ardia
 ```
 
-In Ardia, open **Settings → Extensions → Add extensions → Load unpacked extension**, select the folder printed by the installer, and open Ardi from the extensions menu. You can delete the download afterwards. To upgrade, run the installer from the new release and reload the extension.
+The installer puts Ardi in Ardia's plugins folder (`~/.config/ardia/plugins/ardi`). In Ardia, open **Settings → Plugins**, turn on Ardi and allow what it asks for (Subprocesses and Chrome Extensions), then open Ardi from the extensions menu. If you loaded Ardi as an unpacked extension before, remove it first; turning it off isn't enough. You can delete the download afterwards. To upgrade, run the installer from the new release.
 
 ### Build from source
 
@@ -51,7 +52,7 @@ bun run build
 bun run host:install ardia
 ```
 
-In Ardia, open **Settings → Extensions → Add extensions → Load unpacked extension**, pick `dist/ardia/`, and open Ardi from the extensions menu. Keep the repository in place; this installation runs from its built files.
+Then turn on Ardi in Ardia's **Settings → Plugins** as above. Ardia loads plugins only from its plugins folder: after changes, `bun run ardia` builds Ardi and installs it there.
 
 ## Make it yours
 

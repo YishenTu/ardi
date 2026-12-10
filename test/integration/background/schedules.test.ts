@@ -19,7 +19,7 @@ let pi: Background;
 let copies = 0;
 
 beforeEach(async () => {
-  setTarget({ nativeHost: "com.ardi.test" });
+  setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.test") });
   for (const chat of await store.listSessions()) await store.deleteSession(chat.id);
   pi = (await import(`../../../src/background/pi-session.ts?schedules=${copies++}`)) as Background;
   await schedules.noteBrowserStart();

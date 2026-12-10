@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { PassThrough } from "node:stream";
 
-import { sendToExtension } from "../../../src/bridge/nativeMessaging";
-import { type BridgeEvent } from "../../../src/bridge/protocol";
+import { onExtensionMessage, sendToExtension } from "../../../src/bridge/nativeMessaging";
+import { BRIDGE_FRAMING_ENV, type BridgeEvent } from "../../../src/bridge/protocol";
 import { joinParts, type Part } from "../../../src/parts";
 
 // Chrome's limit for one host -> extension message.
@@ -12,7 +13,7 @@ let writeSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
   frames = [];
-  writeSpy = spyOn(process.stdout, "write").mockImplementation((data: Buffer) => {
+  writeSpy = spyOn(process.stdout, "write").mockImplementation((data: Buffer | string) => {
     frames.push(Buffer.from(data));
     return true;
   });
@@ -72,5 +73,41 @@ describe("sendToExtension", () => {
     sendToExtension(big);
     sendToExtension(small);
     expect(received()).toEqual([small, big, small]);
+  });
+});
+
+// Ardia's plugin runs the bridge and reads its output as text, which a
+// binary length prefix doesn't survive, so it asks for one message per line.
+describe("line framing (ARDI_BRIDGE_FRAMING=lines)", () => {
+  beforeEach(() => void (process.env[BRIDGE_FRAMING_ENV] = "lines"));
+  afterEach(() => void delete process.env[BRIDGE_FRAMING_ENV]);
+
+  test("sends each message as one line of JSON, big events in parts", () => {
+    const small: BridgeEvent = { type: "chunk", chunk: { type: "text", content: "two\nlines" } };
+    const big: BridgeEvent = { type: "fatal", message: "é漢😀".repeat(200_000) };
+    sendToExtension(small);
+    sendToExtension(big);
+    const text = Buffer.concat(frames).toString("utf8");
+    expect(text.endsWith("\n")).toBe(true);
+    const lines = text.slice(0, -1).split("\n");
+    expect(lines.length).toBeGreaterThan(2);
+    const events: BridgeEvent[] = [];
+    const listen = joinParts<BridgeEvent>((event) => events.push(event));
+    for (const line of lines) listen(JSON.parse(line));
+    expect(events).toEqual([small, big]);
+  });
+
+  test("reads one message per line, however the input is cut", async () => {
+    const input = new PassThrough();
+    const got: unknown[] = [];
+    let ended = false;
+    onExtensionMessage((message) => got.push(message), () => void (ended = true), input);
+    const bytes = Buffer.from(`${JSON.stringify({ type: "prompt", text: "héllo 😀" })}\n${JSON.stringify({ type: "abort" })}\n`, "utf8");
+    // Byte by byte, so lines and characters are split across reads.
+    for (const byte of bytes) input.write(Buffer.from([byte]));
+    input.end();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(got).toEqual([{ type: "prompt", text: "héllo 😀" }, { type: "abort" }]);
+    expect(ended).toBe(true);
   });
 });

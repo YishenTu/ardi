@@ -6,6 +6,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { waitFor } from "../support/wait";
 import { fakePi, NODE } from "../support/executables";
 import { cleanUp, installEnv, LAUNCHER, startHost, unzip, withPath } from "../support/nativeHost";
+import { BRIDGE_FRAMING_ENV } from "../../src/bridge/protocol";
 
 const windows = process.platform === "win32";
 
@@ -60,11 +61,14 @@ test("release installs survive deleting downloads, coexist, and preserve shared 
         expect(tooOld.status).not.toBe(0);
         expect(tooOld.stderr).toContain("Node.js 22.19 or newer");
       }
+      // Ardia's is a plugin, installed where Ardia loads plugins from.
+      const plugin = target === "ardia";
       const output = run([NODE, "install-host.mjs", target], download);
-      const installed = join(home, ".ardi/runtime", target, "app");
+      const installed = plugin ? join(home, ".config/ardia/plugins/ardi") : join(home, ".ardi/runtime", target, "app");
       expect(output).toContain(installed);
-      expect(output).toContain(target === "ardia" ? "Settings → Extensions → Add extensions → Load unpacked extension" : "chrome://extensions");
-      expect(existsSync(join(installed, "manifest.json"))).toBe(true);
+      expect(output).toContain(plugin ? "Settings → Plugins" : "chrome://extensions");
+      for (const file of plugin ? ["plugin.json", "main.js", "ext/manifest.json"] : ["manifest.json"]) expect(existsSync(join(installed, file))).toBe(true);
+      if (plugin) expect(existsSync(join(home, ".ardi/runtime/ardia/app"))).toBe(false);
       const launcher = join(home, ".ardi/runtime", target, LAUNCHER);
       launchers.push(readFileSync(launcher, "utf8"));
       expect(launchers.at(-1)).not.toContain(download);
@@ -83,18 +87,26 @@ test("release installs survive deleting downloads, coexist, and preserve shared 
       run([NODE, "install-host.mjs", target], download);
       rmSync(download, { recursive: true });
       const log = join(home, `${target}-launch.json`);
-      const child = startHost(launcher, { ...env, FAKE_PI_LAUNCH_LOG: log });
+      // Ardi's plugin asks the bridge for JSON lines; Chrome speaks native messaging.
+      const child = startHost(launcher, { ...env, FAKE_PI_LAUNCH_LOG: log, ...(plugin ? { [BRIDGE_FRAMING_ENV]: "lines" } : {}) });
       const exited = new Promise(resolve => child.once("exit", resolve));
       const events: any[] = [];
       let buffer = Buffer.alloc(0);
       child.stdout.on("data", (data: Buffer) => {
         buffer = Buffer.concat([buffer, data]);
+        if (plugin) {
+          const lines = buffer.toString("utf8").split("\n");
+          buffer = Buffer.from(lines.pop()!);
+          for (const line of lines) if (line) events.push(JSON.parse(line));
+          return;
+        }
         while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {
           events.push(JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32LE(0)).toString("utf8")));
           buffer = buffer.subarray(4 + buffer.readUInt32LE(0));
         }
       });
       const send = (message: unknown) => {
+        if (plugin) return void child.stdin.write(`${JSON.stringify(message)}\n`);
         const body = Buffer.from(JSON.stringify(message));
         const header = Buffer.alloc(4); header.writeUInt32LE(body.length);
         child.stdin.write(Buffer.concat([header, body]));
@@ -112,7 +124,7 @@ test("release installs survive deleting downloads, coexist, and preserve shared 
         const launch = JSON.parse(readFileSync(log, "utf8"));
         expect(launch.relay).toBe(target === "chrome");
         const entrypoint = launch.args[launch.args.indexOf("--extension") + 1];
-        expect(entrypoint).toEndWith(join("runtime", target, "app", "agent", "extension"));
+        expect(entrypoint).toEndWith(plugin ? join("plugins", "ardi", "agent", "extension") : join("runtime", target, "app", "agent", "extension"));
         expect(existsSync(join(entrypoint, "index.js"))).toBe(true);
       } finally { child.stdin.end(); await exited; }
       expect(existsSync(join(installed, "agent/references", target === "ardia" ? "ardia-app.md" : "chrome.md"))).toBe(true);
