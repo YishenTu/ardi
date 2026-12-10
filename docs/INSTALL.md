@@ -11,7 +11,7 @@ Requires Node.js 22.19 or newer and the Pi coding agent; Pi needs that Node too,
    node install-host.mjs chrome
    ```
 
-3. Select the folder printed by the installer. In Ardia, go to **Settings → Extensions → Add extensions → Load unpacked extension**. In Chrome, open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**.
+3. In Ardia, the installer adds Ardi to Ardia's plugins: open **Settings → Plugins**, turn on Ardi, and allow Subprocesses and Chrome Extensions. If you loaded Ardi as an unpacked extension before, remove it first; turning it off isn't enough. In Chrome, select the folder printed by the installer: open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**.
 4. Open Ardi from the extensions menu.
 
-To upgrade, run the installer from the new download and reload the extension. You can delete the extracted download after installation.
+To upgrade, run the installer from the new download (in Chrome, then reload the extension). You can delete the extracted download after installation.

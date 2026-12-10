@@ -1,0 +1,14 @@
+{
+  "manifest": 3,
+  "id": "ardi",
+  "name": "Ardi",
+  "description": "Chat with the local Pi coding agent in Ardia's side panel.",
+  "main": "main.js",
+  "capabilities": {
+    "process": ["~/.ardi/runtime/ardia/launch.sh, which runs Ardi's bridge and Pi"],
+    "extensions": true
+  },
+  "contributes": {
+    "extensions": [{ "name": "ardi", "path": "ext" }]
+  }
+}

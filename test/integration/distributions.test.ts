@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 
 import { FAKE_PI } from "../support/executables";
+import { BRIDGE_FRAMING_ENV } from "../../src/bridge/protocol";
 import { cleanUp, installEnv, LAUNCHER, readHostManifest, startHost, unzipFile } from "../support/nativeHost";
 import { waitFor } from "../support/wait";
 import type { BridgeEvent } from "../../src/bridge/protocol";
@@ -32,11 +33,17 @@ test("both distributions build and install without overwriting each other", asyn
     for (const target of ["ardia", "chrome"]) writeFileSync(join(buildDir, target, "build-marker.txt"), target);
     await run(["scripts/zip.ts"], env);
     for (const target of targets) {
+      // Ardia's is a plugin folder bundling the extension, installed into
+      // Ardia's plugins; Chrome's an extension with a native host.
+      const plugin = target === "ardia";
       const archive = join(env.ARDI_RELEASE_DIR, `ardi-${target}.zip`);
-      expect(existsSync(archive)).toBe(true);
-      expect(unzipFile(archive, "build-marker.txt")).toBe(target);
+      // Loaded on its own, the plugin's extension would have no bridge.
+      expect(existsSync(archive)).toBe(!plugin);
+      if (!plugin) expect(unzipFile(archive, "build-marker.txt")).toBe(target);
       const out = join(buildDir, target);
-      const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+      const extensionDir = plugin ? join(out, "ext") : out;
+      const manifest = JSON.parse(readFileSync(join(extensionDir, "manifest.json"), "utf8"));
+      expect(manifest.permissions.includes("nativeMessaging")).toBe(!plugin);
       expect(manifest.permissions.includes("debugger")).toBe(target === "chrome");
       // The extension ID, and so the native host's allowlist, comes from the target's key.
       expect(manifest.key).toBe(JSON.parse(readFileSync(join(root, "src/targets", target, "manifest.json"), "utf8")).key);
@@ -45,20 +52,41 @@ test("both distributions build and install without overwriting each other", asyn
       expect(agent).not.toContain("ARDI_BROWSER_URL) return");
       expect(existsSync(join(out, "agent/references", target === "chrome" ? "ardia-app.md" : "chrome.md"))).toBe(false);
       await run(["scripts/install-host.ts", target], env);
-      const hostName = target === "chrome" ? "com.ardi.chrome.pi" : "com.ardi.pi";
-      const host = readHostManifest(homeEnv, hostName);
-      const id = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest("hex").slice(0, 32).replace(/./g, h => String.fromCharCode(97 + parseInt(h, 16)));
-      expect(host.name).toBe(hostName);
-      expect(host.allowed_origins).toEqual([`chrome-extension://${id}/`]);
-      expect(readFileSync(join(out, "background.js"), "utf8")).toContain(hostName);
+      const pluginDir = join(home, ".config/ardia/plugins/ardi");
+      // The plugin's code: Ardia's modules, no Node.
+      if (plugin) expect(readFileSync(join(out, "main.js"), "utf8")).not.toMatch(/["']node:/);
+      let launcher: string;
+      if (plugin) {
+        expect(JSON.parse(readFileSync(join(pluginDir, "plugin.json"), "utf8")).version).toBe(manifest.version);
+        // The whole build, as built.
+        expect(readFileSync(join(pluginDir, "build-marker.txt"), "utf8")).toBe(target);
+        expect(existsSync(join(pluginDir, "ext/background.js"))).toBe(true);
+        launcher = join(home, ".ardi/runtime/ardia", LAUNCHER);
+      } else {
+        const hostName = "com.ardi.chrome.pi";
+        const host = readHostManifest(homeEnv, hostName);
+        const id = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest("hex").slice(0, 32).replace(/./g, h => String.fromCharCode(97 + parseInt(h, 16)));
+        expect(host.name).toBe(hostName);
+        expect(host.allowed_origins).toEqual([`chrome-extension://${id}/`]);
+        expect(readFileSync(join(out, "background.js"), "utf8")).toContain(hostName);
+        launcher = host.path;
+      }
+      const installed = plugin ? pluginDir : out;
       const log = join(home, `${target}-launch.json`);
-      const child = startHost(host.path, { ...process.env, ...homeEnv, FAKE_PI_LAUNCH_LOG: log, ARDI_BROWSER_MODE: target === "chrome" ? "ardia" : "chrome", ARDI_BROWSER_URL: "http://invalid.test" });
+      // Ardi's plugin asks for JSON lines; Chrome speaks native messaging.
+      const child = startHost(launcher, { ...process.env, ...homeEnv, FAKE_PI_LAUNCH_LOG: log, ARDI_BROWSER_MODE: target === "chrome" ? "ardia" : "chrome", ARDI_BROWSER_URL: "http://invalid.test", ...(plugin ? { [BRIDGE_FRAMING_ENV]: "lines" } : {}) });
       const exited = new Promise(resolve => child.once("exit", resolve));
       let ready = false;
       const receive = joinParts<BridgeEvent>(event => { if (event.type === "ready") ready = true; });
       let pending = Buffer.alloc(0);
       child.stdout.on("data", (chunk: Buffer) => {
         pending = Buffer.concat([pending, chunk]);
+        if (plugin) {
+          const lines = pending.toString().split("\n");
+          pending = Buffer.from(lines.pop()!);
+          for (const line of lines) if (line) receive(JSON.parse(line));
+          return;
+        }
         while (pending.length >= 4 && pending.length >= 4 + pending.readUInt32LE(0)) {
           const length = pending.readUInt32LE(0);
           receive(JSON.parse(pending.subarray(4, 4 + length).toString()));
@@ -66,9 +94,10 @@ test("both distributions build and install without overwriting each other", asyn
         }
       });
       try {
-        const body = Buffer.from(JSON.stringify({ type: "start", piPath: FAKE_PI }));
+        const start = JSON.stringify({ type: "start", piPath: FAKE_PI });
+        const body = Buffer.from(start);
         const header = Buffer.alloc(4); header.writeUInt32LE(body.length);
-        child.stdin.write(Buffer.concat([header, body]));
+        child.stdin.write(plugin ? `${start}\n` : Buffer.concat([header, body]));
         await waitFor(() => expect(ready).toBe(true));
         const launch = JSON.parse(readFileSync(log, "utf8"));
         // Windows may report either the short (8.3) or long form of a path.
@@ -77,7 +106,7 @@ test("both distributions build and install without overwriting each other", asyn
         const args: string[] = launch.args;
         const extension = args[args.indexOf("--extension") + 1];
         const registered: { name: string; description: string }[] = [];
-        expect(realpathSync.native(extension)).toBe(realpathSync.native(join(out, "agent/extension")));
+        expect(realpathSync.native(extension)).toBe(realpathSync.native(join(installed, "agent/extension")));
         const { default: register } = await import(join(extension, "index.js"));
         // Prompt sections the extension adds before each run, as pi would collect them.
         const sections: Record<string, string> = {};
@@ -116,7 +145,7 @@ test("both distributions build and install without overwriting each other", asyn
     const chrome = readFileSync(join(home, ".ardi/runtime/chrome", LAUNCHER), "utf8");
     expect(chrome).toContain(join("dist", "chrome", "bridge", "main.js"));
     if (targets.includes("ardia")) {
-      expect(readFileSync(join(home, ".ardi/runtime/ardia", LAUNCHER), "utf8")).toContain(join("dist", "ardia", "bridge", "main.js"));
+      expect(readFileSync(join(home, ".ardi/runtime/ardia", LAUNCHER), "utf8")).toContain(join(".config", "ardia", "plugins", "ardi", "bridge", "main.js"));
       await run(["scripts/install-host.ts", "ardia"], env);
       expect(readFileSync(join(home, ".ardi/runtime/chrome", LAUNCHER), "utf8")).toBe(chrome);
     }

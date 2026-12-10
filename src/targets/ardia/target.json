@@ -1,12 +1,12 @@
 {
-  "nativeHost": "com.ardi.pi",
-  "nativeHostLocations": {
-    "darwin": "~/Library/Application Support/Google/Chrome/NativeMessagingHosts",
-    "linux": "~/.config/google-chrome/NativeMessagingHosts"
+  "pluginLocations": {
+    "darwin": "~/.config/ardia/plugins",
+    "linux": "~/.config/ardia/plugins"
   },
   "tools": ["list_tabs", "read_tab", "view_image", "open_tab", "ardia_exec", "check_back", "schedule_job"],
   "install": [
-    "In Ardia, open Settings → Extensions → Add extensions → Load unpacked extension and select that folder.",
+    "If you loaded Ardi as an unpacked extension before, remove it in Ardia's Settings → Extensions first (turning it off isn't enough: it keeps the plugin's extension out).",
+    "In Ardia, open Settings → Plugins, turn on Ardi, and allow Subprocesses and Chrome Extensions.",
     "Enable Ardia Settings → Advanced → Command Line → \"Let the ardia command control Ardia\"."
   ]
 }

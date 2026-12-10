@@ -9,7 +9,8 @@ import * as held from "./held";
 import * as schedules from "./schedules";
 import { loadSettings } from "./settings";
 import * as store from "./store";
-import { target, type BrowserLink } from "./target";
+import { durable } from "./durable";
+import { target, type BridgePort, type BrowserLink } from "./target";
 
 // Owns the chats and their bridge connections. Each chat with pi running has
 // its own bridge (its own pi process, on that chat's session for life), so a
@@ -39,7 +40,7 @@ type Unanswered = Map<string, { text: string; images?: ImageAttachment[]; accept
 //   work while it reports busy or hasn't yet reported on everything sent.
 type Live = {
   state: "connecting" | "connected";
-  port: chrome.runtime.Port;
+  port: BridgePort;
   browser: BrowserLink | null;
   unanswered: Unanswered;
   running: boolean;
@@ -88,25 +89,33 @@ function isDraft(meta: SessionMeta): boolean {
 
 function opened(meta: SessionMeta): Chat {
   return {
-    meta, history: isDraft(meta) ? [] : null, live: [], model: lastModel, commands: lastCommands, connection: { state: "down" },
+    // The last chat's context usage isn't this one's.
+    meta, history: isDraft(meta) ? [] : null, live: [], model: { ...lastModel, context: undefined }, commands: lastCommands, connection: { state: "down" },
   };
 }
 
-// The chat that's open, in chrome.storage.local, so a restarted worker
+// The chat that's open, in durable storage (durable.ts), so a restarted worker
 // (browser restart, extension reload) comes back to it, even to a new chat
 // that is still a draft. Without one: the most recent chat, or a new one.
 const CURRENT_CHAT = "currentChat";
 
-const ready: Promise<void> = (async () => {
-  const { [CURRENT_CHAT]: id } = await chrome.storage.local.get(CURRENT_CHAT);
+// Read on first use, once the target (and so its storage) is set.
+let reading: Promise<void> | null = null;
+// A read that fails (a target's storage not reachable yet) is tried again
+// next time.
+const ready = (): Promise<void> => (reading ??= (async () => {
+  const id = await durable().get(CURRENT_CHAT);
   const saved = typeof id === "number" && id !== DRAFT_ID ? await store.getSession(id) : undefined;
   chat = opened(id === DRAFT_ID ? draft() : (saved ?? (await store.listSessions())[0] ?? draft()));
-})();
+})().catch((error: unknown) => {
+  reading = null;
+  throw error;
+}));
 
 // Keeps chat `c`, under new metadata (it was stored, or got its file).
 function setMeta(c: Chat, meta: SessionMeta) {
   c.meta = meta;
-  if (c === chat) void chrome.storage.local.set({ [CURRENT_CHAT]: meta.id });
+  if (c === chat) void durable().set(CURRENT_CHAT, meta.id);
 }
 
 // `c`'s bridge while it's open.
@@ -335,7 +344,7 @@ function startChat(c: Chat): Promise<void> {
 
 // Starts pi for the chat on screen.
 export async function start(): Promise<void> {
-  await ready;
+  await ready();
   await startChat(chat);
 }
 
@@ -345,7 +354,7 @@ async function connect(c: Chat, starting: Connection) {
   if (c.connection !== starting) return;
   // What pi sent belongs to the pi that's gone.
   c.live = [];
-  const p = chrome.runtime.connectNative(target().nativeHost);
+  const p = target().connectBridge();
   const isCurrent = () => c.connection === conn;
   // Replies go only to the port that asked, not a replacement.
   const link = target().connectBrowser?.((reply) => { if (isCurrent()) postInParts(p, reply); }) ?? null;
@@ -358,7 +367,7 @@ async function connect(c: Chat, starting: Connection) {
     void onBridgeEvent(c, conn, event);
   }));
   p.onDisconnect.addListener(() => {
-    const err = chrome.runtime.lastError?.message;
+    const err = p.lastError ?? chrome.runtime.lastError?.message;
     if (err) console.warn("pi bridge disconnected:", err);
     // Replaced or stopped already: that took care of what it hadn't answered.
     if (!isCurrent()) return void link?.dispose();
@@ -380,7 +389,7 @@ function inOrder<A extends unknown[]>(run: (...args: A) => unknown): (...args: A
   return (...args) => {
     // `ready` on every call: one that failed fails each request, not just the first.
     const done = queue.then(async () => {
-      await ready;
+      await ready();
       await run(...args);
     });
     queue = done.catch((error: unknown) => console.error("request failed:", error));
@@ -391,7 +400,7 @@ function inOrder<A extends unknown[]>(run: (...args: A) => unknown): (...args: A
 // Restarts the chat on screen's pi; pi resumes the same session. Also
 // applies changed settings.
 export async function restart() {
-  await ready;
+  await ready();
   const c = chat;
   await closeConnection(c, "hand back");
   // Left while its browser link closed: the switch already stopped it.
@@ -411,7 +420,7 @@ async function switchTo(next: SessionMeta, { stopLeft = false } = {}) {
   const back = isDraft(next) ? undefined : [...away].find((c) => c.meta.id === next.id);
   if (back) away.delete(back);
   chat = back ?? opened(next);
-  void chrome.storage.local.set({ [CURRENT_CHAT]: next.id });
+  void durable().set(CURRENT_CHAT, next.id);
   broadcast(replay());
   if (!stopLeft && busy(left)) away.add(left);
   else stop(left);
@@ -552,7 +561,7 @@ export const setThinkingLevel = inOrder((level: ThinkingLevel) => {
 export async function attachPanel(p: chrome.runtime.Port) {
   panels.add(p);
   p.onDisconnect.addListener(() => panels.delete(p));
-  await ready;
+  await ready();
   // Only waits when there's something to clear, so a panel's replay isn't held up.
   if (chat.meta.unread) await seen(chat);
   postInParts(p, replay());

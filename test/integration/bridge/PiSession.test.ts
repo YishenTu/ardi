@@ -140,6 +140,12 @@ describe("PiSession", () => {
     expect(reported().at(-1)).toMatchObject({ type: "model", model: { current: { provider: "fake", id: "m2" }, thinkingLevel: "off" } });
   });
 
+  test("reports how full pi's context window is: at start, then after each reply", async () => {
+    void startSession().prompt("hello");
+    expect((await ready(0)).model.context).toEqual({ percent: 0, tokens: 0, window: 10000 });
+    await waitFor(() => expect(reported().findLast((e) => e.type === "model")).toMatchObject({ model: { context: { percent: 10, tokens: 1000, window: 10000 } } }));
+  });
+
   test("stops with a fatal error if pi isn't on the requested session", async () => {
     const file = await chatOnce("mine");
     process.env.FAKE_PI_WRONG_SESSION = "1";

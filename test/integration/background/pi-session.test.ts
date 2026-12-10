@@ -22,7 +22,7 @@ let panel: FakePort;
 let copies = 0;
 
 beforeEach(async () => {
-  setTarget({ nativeHost: "com.ardi.test" });
+  setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.test") });
   for (const chat of await store.listSessions()) await store.deleteSession(chat.id);
   await restartWorker();
 });
@@ -231,6 +231,14 @@ describe("background pi session", () => {
     expect(await store.listSessions()).toHaveLength(1);
   });
 
+  test("a new chat doesn't show the last chat's context usage before its own pi reports", async () => {
+    await storedChat();
+    fromBridge({ type: "model", model: { models: [], context: { percent: 40, tokens: 4000, window: 10000 } } });
+    expect(last("model")?.model.context?.percent).toBe(40);
+    await pi.newSession();
+    expect(last("replay")!.model.context).toBeUndefined();
+  });
+
   test("a new chat asked for while the first message is still being stored opens after it", async () => {
     await Promise.all([pi.prompt("first"), pi.newSession()]);
     expect((await store.listSessions()).map((chat) => chat.title)).toEqual(["first"]);
@@ -384,7 +392,7 @@ describe("background pi session", () => {
 
   test("a message stored while pi restarts goes to the new pi and isn't also handed back", async () => {
     let disposed!: () => void;
-    setTarget({ nativeHost: "com.ardi.test", connectBrowser: () => ({ receive() {}, preparePrompt: () => () => {}, cancel() {}, dispose: () => new Promise<void>((resolve) => (disposed = resolve)) }) });
+    setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.test"), connectBrowser: () => ({ receive() {}, preparePrompt: () => () => {}, cancel() {}, dispose: () => new Promise<void>((resolve) => (disposed = resolve)) }) });
     await storedChat();
     const sending = pi.prompt("again");
     // The old connection is still being torn down when the message is stored.
@@ -591,7 +599,7 @@ describe("background pi session", () => {
     test("a chat left while its old pi's browser link is still closing doesn't get a pi again", async () => {
       let release!: () => void;
       const disposed = new Promise<void>((resolve) => (release = resolve));
-      setTarget({ nativeHost: "com.ardi.test", connectBrowser: () => ({ receive() {}, preparePrompt: () => () => {}, cancel() {}, dispose: () => disposed }) });
+      setTarget({ connectBridge: () => chrome.runtime.connectNative("com.ardi.test"), connectBrowser: () => ({ receive() {}, preparePrompt: () => () => {}, cancel() {}, dispose: () => disposed }) });
       await storedChat();
       const restarting = pi.restart();
       await pi.newSession();

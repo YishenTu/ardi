@@ -83,6 +83,9 @@ export type ModelState = {
   models: ModelInfo[];
   current?: { provider: string; id: string };
   thinkingLevel?: ThinkingLevel;
+  // How full the session's context window is, from pi's session stats.
+  // Absent when pi doesn't know (no model, or just after a compaction).
+  context?: { percent: number; tokens: number; window: number };
 };
 
 // A pi slash command, such as a skill (`skill:name`). Sent as a prompt

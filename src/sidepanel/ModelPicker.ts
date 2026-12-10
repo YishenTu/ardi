@@ -11,23 +11,24 @@ export const LEVEL_NAMES: Record<ThinkingLevel, string> = {
   max: "Max",
 };
 
-// The composer button and the panel it opens (a popover, via
-// `popovertarget`) for choosing the model and effort. Picking sends the
-// change to pi; the panel stays open and updates when pi reports back.
+// The composer button, labelled with the current model and effort, and the
+// panel it opens (a popover, via `popovertarget`) for choosing them. Picking
+// sends the change to pi; the panel stays open and updates when pi reports back.
+// Beside the button, a meter of how full the context window is.
 export class ModelPicker {
   private state: ModelState = { models: [] };
 
   constructor(
     private readonly toggle: HTMLElement,
     private readonly panel: HTMLElement,
-    private readonly tip: HTMLElement,
+    private readonly meter: HTMLElement,
     private readonly on: { setModel: (provider: string, id: string) => void; setThinkingLevel: (level: ThinkingLevel) => void },
   ) {
-    // Open above the composer, lined up with its right edge.
+    // Open above the composer, lined up with its left edge.
     panel.addEventListener("beforetoggle", (e) => {
       if (e.newState !== "open") return;
       const field = toggle.closest(".field")!.getBoundingClientRect();
-      panel.style.right = `${window.innerWidth - field.right}px`;
+      panel.style.left = `${field.left}px`;
       panel.style.bottom = `${window.innerHeight - field.top + 6}px`;
     });
     panel.addEventListener("toggle", (e) => {
@@ -40,12 +41,26 @@ export class ModelPicker {
     const model = this.currentModel();
     const levels = model?.thinkingLevels.some((l) => l !== "off") ? model.thinkingLevels : [];
     this.toggle.hidden = !state.models.length;
-    this.tip.textContent = model
-      ? [model.name, ...(levels.length ? [LEVEL_NAMES[state.thinkingLevel ?? "off"]] : [])].join(" · ")
-      : "Choose a model";
+    this.toggle.replaceChildren(
+      ...(model
+        ? [el("span", "model-name", model.name), ...(levels.length ? [el("span", "model-level", ` · ${LEVEL_NAMES[state.thinkingLevel ?? "off"]}`)] : [])]
+        : [el("span", "model-name", "Choose a model")]),
+    );
+    this.renderMeter(state.context);
 
     this.panel.replaceChildren(el("h2", "", "Model"), this.models());
     if (levels.length) this.panel.append(el("div", "options-sep"), el("h2", "", "Effort"), this.effort(levels));
+  }
+
+  // Hidden until the chat has used any of the window (a new chat, or just
+  // after a compaction, when pi doesn't know yet).
+  private renderMeter(context: ModelState["context"]) {
+    const percent = Math.round(context?.percent ?? 0);
+    this.meter.hidden = !percent;
+    if (!context || !percent) return;
+    this.meter.textContent = `${percent}%`;
+    this.meter.title = `Context: ${thousands(context.tokens)} of ${thousands(context.window)} tokens`;
+    this.meter.dataset.level = percent >= 80 ? "high" : "";
   }
 
   private currentModel(): ModelInfo | undefined {
@@ -89,4 +104,9 @@ export class ModelPicker {
     });
     return button;
   }
+}
+
+function thousands(tokens: number): string {
+  if (tokens >= 1e6) return `${Number((tokens / 1e6).toFixed(1))}M`;
+  return tokens < 1000 ? String(tokens) : `${Math.round(tokens / 1000)}k`;
 }

@@ -9,6 +9,12 @@ import type { ScheduleRequest } from "../schedule";
 // pi only) and forwards each call as a `browser_request`. Only the target
 // reads the request; the bridge and background route it unread.
 export const RELAY_URL_ENV = "ARDI_BROWSER_URL";
+
+// How the bridge frames messages on stdin and stdout: Chrome's native
+// messaging (a 4-byte length, then JSON) unless this is "lines" (one JSON
+// message per line), which Ardia's plugin asks for: it reads the bridge's
+// output as text, which a binary length doesn't survive.
+export const BRIDGE_FRAMING_ENV = "ARDI_BRIDGE_FRAMING";
 export const RELAY_TOKEN_ENV = "ARDI_BROWSER_TOKEN";
 export type BrowserReply = { type: "browser_reply"; id: string; result?: unknown; error?: string };
 export type BrowserRelayEvent =

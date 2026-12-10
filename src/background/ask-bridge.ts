@@ -8,7 +8,7 @@ import { target } from "./target";
 // answer in `timeoutMs` (an older bridge ignores requests it doesn't know).
 export function askBridge<T>(request: BridgeRequest, answer: (event: BridgeEvent) => T | undefined, failed: (error: string) => T, timeoutMs = 10_000): Promise<T> {
   return new Promise((resolve) => {
-    const port = chrome.runtime.connectNative(target().nativeHost);
+    const port = target().connectBridge();
     const finish = (result: T) => {
       clearTimeout(timer);
       resolve(result);
@@ -21,7 +21,7 @@ export function askBridge<T>(request: BridgeRequest, answer: (event: BridgeEvent
         if (result !== undefined) finish(result);
       }),
     );
-    port.onDisconnect.addListener(() => finish(failed(chrome.runtime.lastError?.message ?? "The bridge closed")));
+    port.onDisconnect.addListener(() => finish(failed(port.lastError ?? chrome.runtime.lastError?.message ?? "The bridge closed")));
     postInParts(port, request);
   });
 }

@@ -6,7 +6,7 @@
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#make-it-yours">Make it yours</a> · <a href="#contributing">Contributing</a> · <a href="LICENSE">MIT</a></p>
 
-<p align="center"><img src=".github/assets/screenshot.webp" alt="Ardi in Ardia's side panel, introducing the page the user is on"></p>
+<p align="center"><img src=".github/assets/screenshot.webp" alt="Ardi in Ardia's side panel, drafting posts about the page the user is on"></p>
 
 <br>
 
@@ -22,10 +22,11 @@
 ## How it works
 
 ```
-side panel ⇄ background worker ⇄ native messaging ⇄ bridge (node) ⇄ pi --mode rpc
+Ardia:  side panel ⇄ background worker ⇄ Ardi's Ardia plugin ⇄ bridge (node) ⇄ pi --mode rpc
+Chrome: side panel ⇄ background worker ⇄ native messaging    ⇄ bridge (node) ⇄ pi --mode rpc
 ```
 
-Extensions can't start local programs, so a small bridge runs Pi and streams its events back. Pi's session files under `~/.pi/agent/sessions` are the record of each chat; the extension only keeps the chat list. One build puts all of it in `dist/ardia/`: the extension, the bridge and Pi's setup. Chrome gets its own copy in `dist/chrome/`.
+Extensions can't start local programs, so a small bridge runs Pi and streams its events back. In Ardia, Ardi is a plugin: it bundles the extension and runs the bridge, and keeps the chat list, settings and scheduled jobs. In Chrome, the browser runs the bridge as a native host. Pi's session files under `~/.pi/agent/sessions` are the record of each chat. One build puts all of it in `dist/ardia/`: the plugin, its extension in `ext/`, the bridge and Pi's setup. Chrome gets its own copy in `dist/chrome/`.
 
 ## Quick start
 
@@ -39,7 +40,7 @@ Download `ardi-ardia-<version>.zip` from [Releases](https://github.com/YishenTu/
 node install-host.mjs ardia
 ```
 
-In Ardia, open **Settings → Extensions → Add extensions → Load unpacked extension**, select the folder printed by the installer, and open Ardi from the extensions menu. You can delete the download afterwards. To upgrade, run the installer from the new release and reload the extension.
+The installer puts Ardi in Ardia's plugins folder (`~/.config/ardia/plugins/ardi`). In Ardia, open **Settings → Plugins**, turn on Ardi and allow what it asks for (Subprocesses and Chrome Extensions), then open Ardi from the extensions menu. If you loaded Ardi as an unpacked extension before, remove it first; turning it off isn't enough. You can delete the download afterwards. To upgrade, run the installer from the new release.
 
 ### Build from source
 
@@ -47,11 +48,10 @@ In Ardia, open **Settings → Extensions → Add extensions → Load unpacked ex
 git clone https://github.com/YishenTu/ardi.git
 cd ardi
 bun install
-bun run build
-bun run host:install ardia
+bun run ardia
 ```
 
-In Ardia, open **Settings → Extensions → Add extensions → Load unpacked extension**, pick `dist/ardia/`, and open Ardi from the extensions menu. Keep the repository in place; this installation runs from its built files.
+`bun run ardia` builds Ardi and installs it in Ardia's plugins folder; run it again after each change, and Ardia reloads Ardi on its own. Turn on Ardi in Ardia's **Settings → Plugins** as above.
 
 ## Make it yours
 
@@ -63,13 +63,13 @@ In Ardia, open **Settings → Extensions → Add extensions → Load unpacked ex
 | **Skills** | Drop them in `~/.ardi/.agents/skills/`; they show up in your next new chat. |
 | **Which Pi** | Set the Pi CLI path in Settings (the sliders button); leave it empty to use the Pi the installer found. |
 
-Rebuild after editing the prompt or tools, then reload the extension.
+After editing the prompt or tools, run `bun run ardia` (for Chrome, `bun run build`, then reload the extension).
 
 ## Chrome support
 
 Download and extract `ardi-chrome-<version>.zip` from [Releases](https://github.com/YishenTu/ardi/releases), then run `node install-host.mjs chrome` inside it. Requires Node and Pi, as above.
 
-Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder printed by the installer. For a source build, run `bun run host:install chrome` and load `dist/chrome/` instead.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder printed by the installer. For a source build, run `bun run build` and `bun run host:install chrome`, and load `dist/chrome/` instead.
 
 For Ardi to install userscripts, open Ardi's **Details** in `chrome://extensions` and turn on **Allow User Scripts**.
 
