@@ -35,8 +35,10 @@ type Run = { code: number; stdout: string; stderr: string };
 function ardia(args: string[], opts: { session?: string; input?: string; signal?: AbortSignal } = {}): Promise<Run> {
   return new Promise((resolve, reject) => {
     // ARDIA_STAR_PROMPT=0: the CLI otherwise asks its caller, here Pi, to
-    // have the user star Ardia's repo.
-    const env = { ...process.env, ARDIA_STAR_PROMPT: "0", ...(opts.session ? { AGENT_BROWSER_SESSION: opts.session } : {}) };
+    // have the user star Ardia's repo. Since CLI 0.8.0 ARDIA_SESSION names the
+    // session ahead of AGENT_BROWSER_SESSION, so set both: one Pi inherited
+    // would otherwise put every chat and reader in one session.
+    const env = { ...process.env, ARDIA_STAR_PROMPT: "0", ...(opts.session ? { ARDIA_SESSION: opts.session, AGENT_BROWSER_SESSION: opts.session } : {}) };
     const child = execFile("ardia", args, { env, signal: opts.signal, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       const code = (error as { code?: unknown } | null)?.code;
       if (error && typeof code !== "number") return reject(code === "ENOENT" ? new ArdiaError("The ardia command isn't installed. Ask the user to install it from Ardia's Settings › Advanced › Command Line.") : error);

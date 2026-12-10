@@ -15,7 +15,7 @@ A failure ends with its code in brackets, `(stale_ref)`, and when one command fi
 
 - A ref points only at the element it was issued for. A ref from a page that navigated or was replaced fails with `vocab_superseded`. One whose element left the same page (a redraw, an Ardia restart) fails with `stale_ref`, and one that now points at an element with another role or name fails with `ref_drifted` (nothing was done).
 - Take a new `snapshot -i`, or use the ref the error names when the same element came back (`… is now @e19`), and rerun from that line.
-- In a call, a later line whose ref went stale runs again on the new element if that was the only one with its role and name and one still is, and says so first (`↻ @e14→@e352`). Only the selector changes, never typed text.
+- In a call, a later read-only line (get, is, read, wait, screenshot) whose ref went stale runs on the new element if that was the only one with its role and name and one still is, and says so first (`↻ @e14→@e352`). An action (click, fill, select, …) never does: it fails as a stale ref naming the new ref, since a lookalike may be another control. Check it's the one you meant, then rerun from that line.
 - Long runs of one role fold into one line in change reports (`+ 48 options in combobox "Start time" (…; e8…e55)`); the refs in it work.
 
 ## Tabs, frames and sessions

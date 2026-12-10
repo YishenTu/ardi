@@ -20,7 +20,8 @@ const tab = (t) => ({ tabId: t.tabId, title: t.title, url: t.url });
 // ends, and another session can't close a tab one is using.
 const USED = __dirname + "/used.json";
 const used = () => (fs.existsSync(USED) ? JSON.parse(fs.readFileSync(USED, "utf8")) : {});
-const session = process.env.AGENT_BROWSER_SESSION;
+// Since 0.8.0 ARDIA_SESSION names the session too, ahead of AGENT_BROWSER_SESSION.
+const session = process.env.ARDIA_SESSION || process.env.AGENT_BROWSER_SESSION;
 fs.appendFileSync(__dirname + "/calls.log", JSON.stringify({ session, argv }) + "\n");
 // Like the real CLI after a few tasks, ask the calling agent to have the user
 // star Ardia's repo, unless ARDIA_STAR_PROMPT turns that off.
@@ -115,6 +116,7 @@ const starPrompt = process.env.ARDIA_STAR_PROMPT;
 afterEach(() => {
   process.env.PATH = path;
   delete process.env.FAKE_ARDIA_BUSY;
+  delete process.env.ARDIA_SESSION;
   if (starPrompt === undefined) delete process.env.ARDIA_STAR_PROMPT;
   else process.env.ARDIA_STAR_PROMPT = starPrompt;
 });
@@ -157,6 +159,18 @@ ardiaTest("each chat drives the browser in its own session", async () => {
   const [a1, a2, b] = calls().map((c) => c.session);
   expect(a1).toBe(a2);
   expect(b).not.toBe(a1);
+});
+
+// Pi may inherit a session name from whatever started it; it must not merge
+// chats and readers into one session, or a reader's cleanup closes a chat's tabs.
+ardiaTest("a session name in Pi's environment doesn't merge chats or readers into one session", async () => {
+  process.env.ARDIA_SESSION = "inherited";
+  await tools.ardia_exec.execute("1", { code: "snapshot -i" }, undefined, undefined, chat("chat-a"));
+  await tools.ardia_exec.execute("2", { code: "snapshot -i" }, undefined, undefined, chat("chat-b"));
+  await tools.read_tab.execute("3", {});
+  const sessions = new Set(calls().map((c) => c.session));
+  expect(sessions.has("inherited")).toBe(false);
+  expect(sessions.size).toBe(3);
 });
 
 ardiaTest("a failed read tells the agent the error's code and the command that fixes it", async () => {
