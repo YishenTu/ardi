@@ -245,7 +245,7 @@ a.tab-chip:hover { box-shadow: 2px 2px 0 var(--edge); }
   gap: 12px;
   min-height: 22px;
   margin-top: 4px;
-  font: 10.5px var(--mono);
+  font: 10.5px var(--serif);
   color: var(--pencil);
   opacity: 0;
   transition: opacity 0.15s;
@@ -267,19 +267,19 @@ a.tab-chip:hover { box-shadow: 2px 2px 0 var(--edge); }
 .msg.notice.warning { color: #a8740b; }
 .msg.notice.error { color: var(--brick); }
 
-.working { font: 11.5px var(--mono); }
+.working { font: 11.5px var(--serif); }
 .working-label { color: var(--ink); }
 .working-label::after { content: ""; display: inline-block; width: 7px; height: 12px; margin-left: 3px; vertical-align: -2px; background: var(--sun); animation: blink 1s steps(2, start) infinite; }
 .working-hint { color: var(--pencil); }
 
-.work { font: 11.5px var(--mono); color: var(--pencil); }
+.work { font: 11.5px var(--serif); color: var(--pencil); }
 .work > summary { display: flex; align-items: center; gap: 8px; width: fit-content; list-style: none; cursor: pointer; }
 .work > summary::-webkit-details-marker { display: none; }
 .work > summary::before { content: ""; width: 9px; height: 12px; border-radius: 1.5px; background: var(--done); }
 .work > summary::after { content: "+"; font-weight: 700; }
 .work[open] > summary::after { content: "–"; }
 .work > summary:hover { color: var(--ink); }
-.work-body { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 2px; padding-left: 0; font-size: 13.5px; color: var(--ink); }
+.work-body { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 2px; padding-left: 0; font: 13.5px var(--mono); color: var(--ink); }
 
 /* Markdown */
 
