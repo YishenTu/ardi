@@ -281,4 +281,5 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".suggestions 
 }
 
 pi.connect();
-input.focus();
+// No focus on open: the browser may not give the panel keyboard focus, and a
+// composer styled as focused but taking no typing misleads.
