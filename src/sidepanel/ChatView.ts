@@ -36,6 +36,8 @@ export class ChatView {
   // that message and its clock, when the run started and the output tokens
   // reported so far.
   private run: { msg: HTMLElement; working: HTMLElement; timer: number; start: number; tokens: number } | null = null;
+  // The most recent live prompt limits how far we follow its reply.
+  private prompt: HTMLElement | null = null;
   // Text or thinking block the next delta of the same kind appends to.
   private tail: { type: "text" | "thinking"; el: HTMLElement; raw: string } | null = null;
   // Tool calls of the live run, which later tool chunks update. History's
@@ -56,18 +58,22 @@ export class ChatView {
   // state stays hidden instead of flashing before them.
   clear(loading = false) {
     this.endRun();
+    this.prompt = null;
     this.root.replaceChildren(this.empty);
     this.empty.hidden = loading;
     this.tail = null;
     this.tools.clear();
   }
 
-  renderHistory(messages: ChatMessage[]) {
+  renderHistory(messages: ChatMessage[], live: ChatChunk[] = []) {
     for (const message of messages) {
       if (message.role === "user") this.addUser(message.content, message.timestamp, message.images);
       else if (message.role === "notice") this.addNotice(message.content, message.level);
       else this.addAssistant(message);
     }
+    // Reopening a chat shows the latest output, including any buffered chunks.
+    for (const chunk of live) this.renderChunk(chunk);
+    this.root.scrollTop = this.root.scrollHeight;
   }
 
   // During a run (pi took a queued message), the reply splits around it and
@@ -100,11 +106,12 @@ export class ChatView {
       for (const part of splitMentions(text)) msg.append(typeof part === "string" ? part : mentionLink(part));
     }
     entry.append(footer({ copy: () => text, at }));
-    if (!run) return;
+    if (!run) return entry;
     const before = run.msg;
     run.msg = this.append(el("div", "msg assistant"));
     run.msg.append(run.working);
     if (!before.childElementCount) before.remove();
+    return entry;
   }
 
   addNotice(text: string, level: NoticeLevel) {
@@ -112,6 +119,20 @@ export class ChatView {
   }
 
   applyChunk(chunk: ChatChunk) {
+    const { root } = this;
+    // Check before rendering: a single chunk can grow the reply by a whole screen.
+    const follow = chunk.type === "user" || root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
+    this.renderChunk(chunk);
+    if (!follow) return;
+
+    // Keep the same top padding as the first message. The browser clamps
+    // scrollTop to the bottom until there is enough content below the prompt.
+    const first = this.empty.nextElementSibling as HTMLElement;
+    const limit = this.prompt ? this.prompt.offsetTop - first.offsetTop : root.scrollHeight;
+    if (root.scrollTop < limit) root.scrollTop = limit;
+  }
+
+  private renderChunk(chunk: ChatChunk) {
     switch (chunk.type) {
       case "run_start":
         this.endTail();
@@ -153,7 +174,7 @@ export class ChatView {
         this.addNotice(chunk.content, chunk.level);
         break;
       case "user":
-        this.addUser(chunk.text, chunk.at, chunk.images);
+        this.prompt = this.addUser(chunk.text, chunk.at, chunk.images);
         break;
     }
   }
@@ -201,7 +222,6 @@ export class ChatView {
   private add(node: HTMLElement): HTMLElement {
     if (this.run) this.run.msg.insertBefore(node, this.run.working);
     else this.append(el("div", "msg assistant")).append(node);
-    this.scroll();
     return node;
   }
 
@@ -217,7 +237,6 @@ export class ChatView {
       this.tail.el.dataset.raw = this.tail.raw;
     }
     else this.tail.el.querySelector(".step-body")!.textContent = this.tail.raw;
-    this.scroll();
   }
 
   // The streaming block is complete once something else follows it.
@@ -246,20 +265,12 @@ export class ChatView {
     if (!tool) return;
     tool.call = change(tool.call);
     updateToolCard(tool.card, tool.call);
-    this.scroll();
   }
 
   private append(node: HTMLElement): HTMLElement {
     this.empty.hidden = true;
     this.root.append(node);
-    this.scroll();
     return node;
-  }
-
-  // Follows new output only while the reader is at the bottom.
-  private scroll() {
-    const { scrollTop, scrollHeight, clientHeight } = this.root;
-    if (scrollHeight - scrollTop - clientHeight < 120) this.root.scrollTop = scrollHeight;
   }
 }
 

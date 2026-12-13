@@ -80,8 +80,7 @@ const pi = new PiClient({
   replay(history, live) {
     shufflePlaceholder();
     view.clear(history === null);
-    view.renderHistory(history ?? []);
-    for (const chunk of live) view.applyChunk(chunk);
+    view.renderHistory(history ?? [], live);
   },
   model: (state) => {
     modelState = state;

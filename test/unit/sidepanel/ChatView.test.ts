@@ -24,6 +24,83 @@ const reply = () => root.querySelector<HTMLElement>(".msg.assistant")!;
 // The reply's direct children, by class.
 const layout = (msg: HTMLElement) => [...msg.children].map((child) => child.className);
 
+describe("auto-scroll", () => {
+  // jsdom has no layout. Give each entry 50px plus 1px per character of reply.
+  beforeEach(() => {
+    const height = (until?: HTMLElement) => {
+      let total = 0;
+      for (const entry of root.children) {
+        if (entry === until) break;
+        if (entry !== empty) total += 50 + (entry.querySelector(".md")?.textContent.trim().length ?? 0);
+      }
+      return total;
+    };
+    const append = root.append.bind(root);
+    root.append = (...nodes) => {
+      for (const node of nodes) {
+        if (node instanceof HTMLElement) Object.defineProperty(node, "offsetTop", { get: () => 72 + height(node) });
+        append(node);
+      }
+    };
+    let top = 0;
+    Object.defineProperties(root, {
+      clientHeight: { value: 400 },
+      scrollHeight: { get: () => Math.max(400, height()) },
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => { top = Math.max(0, Math.min(value, root.scrollHeight - root.clientHeight)); },
+      },
+    });
+  });
+
+  const prompt = () => play({ type: "run_start", at: 0 }, { type: "user", text: "Explain", at: 0 });
+  const stream = (length: number) => play({ type: "text", content: "x".repeat(length) });
+
+  test("the first prompt stays visible, then a new prompt follows even large chunks up to the same inset", () => {
+    prompt();
+    stream(350);
+    expect(root.scrollTop).toBe(0);
+    stream(350);
+    play({ type: "run_end", at: 1 });
+
+    prompt();
+    expect(root.scrollTop).toBe(500);
+    stream(200);
+    expect(root.scrollTop).toBe(700);
+    stream(150);
+    expect(root.scrollTop).toBe(800);
+    stream(30);
+    expect(root.scrollTop).toBe(800);
+
+    // Reading further down should neither restart following nor jump back.
+    root.scrollTop = 880;
+    stream(20);
+    expect(root.scrollTop).toBe(880);
+  });
+
+  test("reopening a conversation shows the latest output", () => {
+    view.renderHistory([], [
+      { type: "run_start", at: 0 },
+      { type: "user", text: "Explain", at: 0 },
+      { type: "text", content: "x".repeat(700) },
+      { type: "run_end", at: 1 },
+    ]);
+    expect(root.scrollTop).toBe(400);
+  });
+
+  test("scrolling up pauses following until the next prompt, including a queued one", () => {
+    prompt();
+    stream(700);
+    play({ type: "user", text: "Go on", at: 1 });
+    expect(root.scrollTop).toBe(500);
+    root.scrollTop = 300;
+    stream(50);
+    expect(root.scrollTop).toBe(300);
+    play({ type: "user", text: "Another question", at: 2 });
+    expect(root.scrollTop).toBe(650);
+  });
+});
+
 describe("a live run", () => {
   test("streams into one reply with a Working line at the bottom", () => {
     play({ type: "run_start", at: 1000 }, { type: "text", content: "Hel" }, { type: "text", content: "lo **world**" });
