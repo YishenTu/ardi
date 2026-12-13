@@ -86,6 +86,8 @@ function handle(command: Record<string, any>): unknown {
     case "get_state":
       return { sessionFile: process.env.FAKE_PI_WRONG_SESSION ? join(sessionsDir, "other.jsonl") : sessionFile, model, thinkingLevel };
     case "set_model":
+      if (process.env.FAKE_PI_SET_MODEL === "exit") process.exit(1);
+      if (process.env.FAKE_PI_SET_MODEL === "reject") throw new Error("No API key");
       model = { provider: command.provider, id: command.modelId };
       thinkingLevel = command.modelId === "m2" ? "off" : thinkingLevel;
       return {};

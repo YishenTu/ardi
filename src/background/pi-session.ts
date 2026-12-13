@@ -74,6 +74,11 @@ let lastModel: ModelState = { models: [] };
 let lastCommands: PiCommand[] = [];
 const panels = new Set<chrome.runtime.Port>();
 
+// Only the user's picker choice carries over to new chats. A resumed chat
+// or a scheduled job can report a different model at any time.
+const PREFERRED_MODEL = "preferredModel";
+let preferredModel: ModelState["current"];
+
 // A new chat lives only in memory until its first message; then it's stored
 // and joins the chat list. Drafts have id 0 (IndexedDB ids start at 1).
 const DRAFT_ID = 0;
@@ -88,9 +93,10 @@ function isDraft(meta: SessionMeta): boolean {
 }
 
 function opened(meta: SessionMeta): Chat {
+  const model = { ...lastModel, context: undefined };
+  if (isDraft(meta) && preferredModel) model.current = preferredModel;
   return {
-    // The last chat's context usage isn't this one's.
-    meta, history: isDraft(meta) ? [] : null, live: [], model: { ...lastModel, context: undefined }, commands: lastCommands, connection: { state: "down" },
+    meta, history: isDraft(meta) ? [] : null, live: [], model, commands: lastCommands, connection: { state: "down" },
   };
 }
 
@@ -104,7 +110,11 @@ let reading: Promise<void> | null = null;
 // A read that fails (a target's storage not reachable yet) is tried again
 // next time.
 const ready = (): Promise<void> => (reading ??= (async () => {
-  const id = await durable().get(CURRENT_CHAT);
+  const [id, choice] = await Promise.all([durable().get(CURRENT_CHAT), durable().get(PREFERRED_MODEL)]);
+  if (choice && typeof choice === "object" && "provider" in choice && "id" in choice &&
+      typeof choice.provider === "string" && typeof choice.id === "string") {
+    preferredModel = { provider: choice.provider, id: choice.id };
+  }
   const saved = typeof id === "number" && id !== DRAFT_ID ? await store.getSession(id) : undefined;
   chat = opened(id === DRAFT_ID ? draft() : (saved ?? (await store.listSessions())[0] ?? draft()));
 })().catch((error: unknown) => {
@@ -375,7 +385,13 @@ async function connect(c: Chat, starting: Connection) {
     settle(c);
   });
   setConnection(c, conn);
-  post(conn, { type: "start", sessionFile: c.meta.piSessionFile, piPath: piPath || undefined });
+  // Ardi can store the first message's chat before pi writes its file.
+  // Only the bridge knows whether it can resume that file. A scheduled
+  // job starts off screen and supplies its own model in runJob.
+  post(conn, {
+    type: "start", sessionFile: c.meta.piSessionFile, piPath: piPath || undefined,
+    preferredModel: c === chat ? preferredModel : undefined,
+  });
 }
 
 // What the panel and settings ask for runs one request at a time, in the
@@ -552,6 +568,8 @@ export const compact = inOrder(() => {
 
 export const setModel = inOrder((provider: string, modelId: string) => {
   post(live(chat), { type: "set_model", provider, modelId });
+  preferredModel = { provider, id: modelId };
+  return durable().set(PREFERRED_MODEL, preferredModel);
 });
 
 export const setThinkingLevel = inOrder((level: ThinkingLevel) => {

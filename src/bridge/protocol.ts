@@ -33,9 +33,9 @@ export type BridgeRequest =
   | BrowserReply
   | ScheduleReply
   // Starts pi (`piPath`, or the installed pi). Resumes `sessionFile` if it
-  // exists; otherwise pi starts a new session. A bridge's pi stays on that
-  // session for life: each chat has its own bridge.
-  | { type: "start"; sessionFile?: string; piPath?: string }
+  // exists; otherwise pi starts a new session on preferredModel if available.
+  // A bridge's pi stays on that session for life: each chat has its own bridge.
+  | { type: "start"; sessionFile?: string; piPath?: string; preferredModel?: ModelState["current"] }
   // Runs `pi --version` without starting pi. Answered with `pi_check`.
   | { type: "check_pi"; piPath?: string }
   // The tabs the user may @ mention. Answered with `tabs`.

@@ -231,6 +231,44 @@ describe("background pi session", () => {
     expect(await store.listSessions()).toHaveLength(1);
   });
 
+  test("a new chat uses the last picker choice even before the previous pi replies", async () => {
+    await storedChat();
+    const choice = { provider: "fake", id: "m2" };
+    await Promise.all([pi.setModel(choice.provider, choice.id), pi.newSession(), pi.prompt("hi")]);
+    expect(last("replay")?.model.current).toEqual(choice);
+    expect(bridge().sent).toMatchObject([
+      { type: "start", preferredModel: choice },
+      { type: "prompt", text: "hi" },
+    ]);
+  });
+
+  test("the picker choice survives a restart and stays separate from a resumed chat's model", async () => {
+    const saved = await storedChat();
+    await pi.newSession();
+    ready("/sessions/draft.jsonl");
+    await pi.setModel("fake", "m2");
+    await restartWorker();
+    await pi.start();
+    const choice = { provider: "fake", id: "m2" };
+    expect(bridge().sent[0]).toMatchObject({ type: "start", preferredModel: choice });
+
+    await pi.switchSession(saved.id);
+    expect(bridge().sent).toMatchObject([{ type: "start", sessionFile: SESSION_FILE }]);
+    ready(SESSION_FILE, HISTORY);
+    fromBridge({ type: "model", model: { models: [], current: { provider: "fake", id: "m1" } } });
+    await pi.newSession();
+    expect(last("replay")?.model.current).toEqual(choice);
+    expect(bridge().sent[0]).toMatchObject({ type: "start", preferredModel: choice });
+  });
+
+  test("an incomplete saved model leaves a new chat on pi's default", async () => {
+    chromeFake.storage.set("preferredModel", { id: "m2" });
+    await restartWorker();
+    expect(last("replay")?.model.current).toBeUndefined();
+    await pi.start();
+    expect(bridge().sent).toEqual([{ type: "start", sessionFile: undefined, piPath: undefined }]);
+  });
+
   test("a new chat doesn't show the last chat's context usage before its own pi reports", async () => {
     await storedChat();
     fromBridge({ type: "model", model: { models: [], context: { percent: 40, tokens: 4000, window: 10000 } } });
@@ -342,8 +380,11 @@ describe("background pi session", () => {
     expect(last("restore", await attach())).toBeUndefined();
   });
 
-  test("a message sent while the bridge goes away goes to the next bridge", async () => {
-    await pi.start();
+  test("a replacement bridge gets the first message and model if the draft disconnects during storage", async () => {
+    await storedChat();
+    await pi.setModel("fake", "m2");
+    await pi.newSession();
+    ready("/sessions/unsaved.jsonl");
     const old = bridge();
     // oxlint-disable-next-line typescript/unbound-method -- called below with the store as `this`
     const { add } = IDBObjectStore.prototype;
@@ -357,7 +398,10 @@ describe("background pi session", () => {
       IDBObjectStore.prototype.add = add;
     }
     expect(bridge()).not.toBe(old);
-    expect(bridge().sent).toContainEqual(expect.objectContaining({ type: "prompt", text: "still here" }));
+    expect(bridge().sent).toMatchObject([
+      { type: "start", sessionFile: "/sessions/unsaved.jsonl", preferredModel: { provider: "fake", id: "m2" } },
+      { type: "prompt", text: "still here" },
+    ]);
   });
 
   test("text handed back as the last panel closes, before Chrome says so, waits for the next panel", async () => {

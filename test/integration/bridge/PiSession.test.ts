@@ -23,13 +23,14 @@ beforeAll(() => {
 afterEach(async () => {
   await session?.shutdown();
   delete process.env.FAKE_PI_WRONG_SESSION;
+  delete process.env.FAKE_PI_SET_MODEL;
 });
 
-function startSession(sessionFile?: string): PiSession {
+function startSession(sessionFile?: string, preferredModel?: { provider: string; id: string }): PiSession {
   // Each session reports into its own list, so a finished one can't leak in.
   const own: BridgeEvent[] = (events = []);
   session = new PiSession({ extension: "/agent/extension", tools: [] }, (event) => own.push(event));
-  session.start(sessionFile, FAKE_PI);
+  session.start(sessionFile, FAKE_PI, preferredModel);
   return session;
 }
 
@@ -66,6 +67,31 @@ describe("PiSession", () => {
     expect(first.commands).toEqual([{ name: "skill:demo", description: "A demo skill" }]);
   });
 
+  test("a new session is already on the chosen model when ready, before its first prompt", async () => {
+    const choice = { provider: "fake", id: "m2" };
+    void startSession(undefined, choice).prompt("hi");
+    await waitFor(() => expect(chunks().at(-1)?.type).toBe("run_end"));
+    expect(reported()[0]).toMatchObject({ type: "ready", model: { current: choice, thinkingLevel: "off" } });
+  });
+
+  test("a missing provider leaves pi on its default even if another provider has the same model id", async () => {
+    startSession(undefined, { provider: "gone", id: "m2" });
+    expect((await ready(0)).model.current).toEqual({ provider: "fake", id: "m1" });
+  });
+
+  test("pi rejecting a preferred model leaves the chat usable on its default", async () => {
+    process.env.FAKE_PI_SET_MODEL = "reject";
+    startSession(undefined, { provider: "fake", id: "m2" });
+    expect((await ready(0)).model.current?.id).toBe("m1");
+    expect(chunks()).toMatchObject([{ type: "notice", content: "No API key" }]);
+  });
+
+  test("pi exiting during model selection reports one startup failure", async () => {
+    process.env.FAKE_PI_SET_MODEL = "exit";
+    startSession(undefined, { provider: "fake", id: "m2" });
+    await waitFor(() => expect(reported()).toMatchObject([{ type: "fatal" }]));
+  });
+
   test("a prompt sent while pi starts waits for it, then streams back as one run", async () => {
     void startSession().prompt("hello");
     await waitFor(() => expect(chunks().at(-1)?.type).toBe("run_end"));
@@ -89,10 +115,11 @@ describe("PiSession", () => {
     expect((await ready(0)).history[0]).toMatchObject({ role: "user", content: "what's this?", images });
   });
 
-  test("resuming a saved session brings back its history", async () => {
+  test("resuming a saved session brings back its history and ignores the new chat preference", async () => {
     const file = await chatOnce("remember me");
-    startSession(file);
+    startSession(file, { provider: "fake", id: "m2" });
     const resumed = await ready(0);
+    expect(resumed.model.current?.id).toBe("m1");
     expect(resumed.sessionFile).toBe(file);
     expect(resumed.history).toMatchObject([
       { role: "user", content: "remember me" },
@@ -109,8 +136,9 @@ describe("PiSession", () => {
   });
 
   test("a session file that was never saved starts a new session instead", async () => {
-    startSession("/never/saved.jsonl");
+    startSession("/never/saved.jsonl", { provider: "fake", id: "m2" });
     const fresh = await ready(0);
+    expect(fresh.model.current?.id).toBe("m2");
     expect(fresh.sessionFile).not.toBe("/never/saved.jsonl");
     expect(events.some((e) => e.type === "fatal")).toBe(false);
   });

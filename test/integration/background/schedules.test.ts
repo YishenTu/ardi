@@ -70,6 +70,17 @@ async function tool(request: unknown, port = bridge()) {
 }
 
 describe("scheduled jobs", () => {
+  test("a job without a model still starts on pi's default after a picker change", async () => {
+    await storedChat();
+    await pi.setModel("fake", "m2");
+    const job = await schedules.saveJob({ title: "Digest", prompt: "summarize", when: { kind: "daily", time: "09:00" } });
+    await fire(job.id);
+    expect(bridge().sent).toEqual([
+      { type: "start", sessionFile: undefined, piPath: undefined },
+      expect.objectContaining({ type: "prompt" }),
+    ]);
+  });
+
   test("a job that comes due with no panel open runs in a new chat named after it, on its model and effort, marked unread", async () => {
     const job = await schedules.saveJob({
       title: "Invoice check", prompt: "find new invoices", when: { kind: "daily", time: "09:00" },
