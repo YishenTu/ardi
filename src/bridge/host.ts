@@ -48,7 +48,7 @@ export async function runBridge(target: BridgeTarget): Promise<void> {
         case "schedule_reply":
           return session.scheduleReply(request);
         case "start":
-          return session.start(request.sessionFile, request.piPath);
+          return session.start(request.sessionFile, request.piPath, request.preferredModel);
         case "check_pi":
           return void checkPi(request.piPath).then((check) => sendToExtension({ type: "pi_check", ...check }));
         case "list_tabs":

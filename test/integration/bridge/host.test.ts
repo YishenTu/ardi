@@ -45,11 +45,12 @@ function startBridge(env: NodeJS.ProcessEnv = process.env): BridgeEvent[] {
 
 test("reads framed requests however stdin splits them, answers in frames, and stops when the browser disconnects", async () => {
   const events = startBridge();
-  const start = frame({ type: "start", piPath: FAKE_PI });
+  const preferredModel = { provider: "fake", id: "m2" };
+  const start = frame({ type: "start", piPath: FAKE_PI, preferredModel });
   // One message split across writes.
   bridge.stdin.write(start.subarray(0, 3));
   bridge.stdin.write(start.subarray(3));
-  await waitFor(() => expect(events.map((e) => e.type)).toContain("ready"), 10_000);
+  await waitFor(() => expect(events.find((e) => e.type === "ready")?.model.current).toEqual(preferredModel), 10_000);
 
   // Two messages in one write.
   bridge.stdin.write(Buffer.concat([frame({ type: "check_pi", piPath: FAKE_PI }), frame({ type: "prompt", text: "hi" })]));

@@ -14,7 +14,7 @@ import { toModelInfo } from "./models";
 import { createPiEventNormalizationState, normalizePiRPCEvent } from "./normalization/piEventNormalization";
 import { SCHEDULE_DIALOG, type BridgeEvent, type ScheduleReply } from "./protocol";
 import { PiProcess } from "./runtime/PiProcess";
-import { PiRPCTransport } from "./runtime/PiRPCTransport";
+import { PiRPCResponseError, PiRPCTransport } from "./runtime/PiRPCTransport";
 
 type PiState = {
   sessionFile?: string;
@@ -49,11 +49,11 @@ export class PiSession {
     this.input = new PiInput(send);
   }
 
-  start(sessionFile: string | undefined, piPath?: string): void {
+  start(sessionFile: string | undefined, piPath?: string, preferredModel?: ModelState["current"]): void {
     if (this.phase.state !== "idle") return;
     this.phase = { state: "starting" };
     this.preview(sessionFile);
-    this.input.exclusive(() => this.launch(sessionFile, piPath)).catch((error: unknown) => this.fail(error));
+    this.input.exclusive(() => this.launch(sessionFile, piPath, preferredModel)).catch((error: unknown) => this.fail(error));
   }
 
   // The extension sent a request; counted in `busy` reports.
@@ -122,7 +122,7 @@ export class PiSession {
     );
   }
 
-  private async launch(sessionFile?: string, piPath?: string): Promise<void> {
+  private async launch(sessionFile?: string, piPath?: string, preferredModel?: ModelState["current"]): Promise<void> {
     // Shut down before its turn came.
     if (this.phase.state !== "starting") return;
     prepareWorkDir();
@@ -142,6 +142,17 @@ export class PiSession {
 
     const { models } = await transport.request<{ models: Parameters<typeof toModelInfo>[0] }>("get_available_models");
     this.models = toModelInfo(models);
+    if (!resumeFile && preferredModel && this.models.some((m) => m.provider === preferredModel.provider && m.id === preferredModel.id)) {
+      const { provider, id: modelId } = preferredModel;
+      try {
+        await transport.request("set_model", { provider, modelId });
+      } catch (error) {
+        // A rejected model leaves pi on its default. A broken connection
+        // fails startup just like any other request during launch.
+        if (!(error instanceof PiRPCResponseError)) throw error;
+        this.notice(error);
+      }
+    }
     const { commands } = await transport.request<{ commands: PiCommand[] }>("get_commands");
     this.commands = commands.map(({ name, description }) => ({ name, description }));
     await this.reportSession(resumeFile);
@@ -189,6 +200,7 @@ export class PiSession {
   }
 
   private notice(error: unknown): void {
+    if (this.phase.state === "stopped") return;
     this.send({ type: "chunk", chunk: { type: "notice", content: errorMessage(error), level: "error" } });
   }
 
