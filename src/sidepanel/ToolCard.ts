@@ -15,6 +15,7 @@ type View = "tabs" | "tab" | "opened_tab" | "image" | "code" | "shell" | "write"
 const TOOLS: Record<string, { label: string; view?: View }> = {
   list_tabs: { label: "Listed tabs", view: "tabs" },
   read_tab: { label: "Read tab", view: "tab" },
+  screenshot_tab: { label: "Captured screenshot", view: "tab" },
   view_image: { label: "Viewed image", view: "image" },
   open_tab: { label: "Opened tab", view: "opened_tab" },
   // Each browser's own way to act in the page: browse commands in Ardia, JavaScript in Chrome.
@@ -106,8 +107,7 @@ function bodyFor(call: ToolState): Node[] {
       return details ? [tabList([details])] : [];
     case "tab": {
       if (!details) return result ? [output(result)] : [];
-      // read_tab's text starts with the title and URL (each target's agent extension),
-      // which the tab row shows.
+      // The tab row already shows the title and URL from the tool's header.
       const tab = details as Tab;
       const header = `${tab.title}\n${tab.url}\n\n`;
       const text = result.startsWith(header) ? result.slice(header.length) : result;

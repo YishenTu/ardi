@@ -140,8 +140,7 @@ ardia call <name> --params '{"ids": ["tab-1"]}'    # or --params - to read the J
 
 - `ardia call` prints Ardia's result (JSON with `--json`) and exits 1 with Ardia's message when it refuses. Exit 2 means bad params (nothing sent: clean JSON only, `{}` for none), Ardia can't be reached, or the outcome is unknown ("may or may not have run": check before retrying one that `changes`).
 - Ask before calling a method marked `changes` that the user didn't ask for, as for any unasked step.
-- "this Ardia is too old to list its methods": ask the user to update Ardia; the commands above still work.
-- For a page or tab, ardia_exec's `cdp <Domain.method>` sends any DevTools method instead.
+- For page or tab debugging, use `cdp <Domain.method>` in ardia_exec. See browse.md for targets, events and child sessions, and troubleshooting.md for browser restrictions.
 
 ## Userscripts
 

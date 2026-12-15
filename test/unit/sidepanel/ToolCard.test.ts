@@ -46,10 +46,10 @@ test("an exec call without code shows the command it sent", () => {
   expect(closed.querySelector(".tool-code")!.textContent).toBe("close tab 42");
 });
 
-describe("read_tab", () => {
-  test("shows the tab as a link and drops the title and URL the text starts with", () => {
+describe("tab results", () => {
+  test.each(["read_tab", "screenshot_tab"])("%s shows a tab link without repeating the title and URL", (name) => {
     const tab = { id: "1", title: "Docs", url: "https://example.com/docs" };
-    const card = toolCard(call({ name: "read_tab", details: tab, result: "Docs\nhttps://example.com/docs\n\nThe body\nline two" }));
+    const card = toolCard(call({ name, details: tab, result: "Docs\nhttps://example.com/docs\n\nThe body\nline two" }));
     const link = card.querySelector<HTMLAnchorElement>(".tool-tabs a")!;
     expect([link.textContent, link.href, link.target]).toEqual(["Docs", "https://example.com/docs", "_blank"]);
     expect(card.querySelector(".tool-output pre")!.textContent).toBe("The body\nline two");
