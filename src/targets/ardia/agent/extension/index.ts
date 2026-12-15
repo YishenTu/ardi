@@ -34,11 +34,9 @@ type Run = { code: number; stdout: string; stderr: string };
 
 function ardia(args: string[], opts: { session?: string; input?: string; signal?: AbortSignal } = {}): Promise<Run> {
   return new Promise((resolve, reject) => {
-    // ARDIA_STAR_PROMPT=0: the CLI otherwise asks its caller, here Pi, to
-    // have the user star Ardia's repo. Since CLI 0.8.0 ARDIA_SESSION names the
-    // session ahead of AGENT_BROWSER_SESSION, so set both: one Pi inherited
-    // would otherwise put every chat and reader in one session.
-    const env = { ...process.env, ARDIA_STAR_PROMPT: "0", ...(opts.session ? { ARDIA_SESSION: opts.session, AGENT_BROWSER_SESSION: opts.session } : {}) };
+    // Suppress the CLI's star prompt and override any session Pi inherited
+    // so each chat and temporary reader gets its own tabs and refs.
+    const env = { ...process.env, ARDIA_STAR_PROMPT: "0", ...(opts.session ? { ARDIA_SESSION: opts.session } : {}) };
     const child = execFile("ardia", args, { env, signal: opts.signal, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       const code = (error as { code?: unknown } | null)?.code;
       if (error && typeof code !== "number") return reject(code === "ENOENT" ? new ArdiaError("The ardia command isn't installed. Ask the user to install it from Ardia's Settings › Advanced › Command Line.") : error);
@@ -55,8 +53,7 @@ function ardia(args: string[], opts: { session?: string; input?: string; signal?
 // A failed save prints the whole result before its error: cap it like output.
 const failure = (run: Run, fallback: string) => new ArdiaError(truncate(`${run.stdout}\n${run.stderr}`.trim()) || fallback);
 
-// Since CLI 0.7.0 a failure names its code and, when one command fixes it,
-// that command (`remedy`), as its text output does.
+// Preserve the error code and suggested command from the CLI's JSON output.
 type Step = { success: boolean; result: unknown; error: string | null; code?: string; remedy?: string };
 
 const stepError = (s: Step) => `${s.error || "The command failed."}${s.code ? ` (${s.code})` : ""}${s.remedy ? `\nremedy: ${s.remedy}` : ""}`;
@@ -229,10 +226,11 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "ardia_exec",
     label: "Run in browser",
-    description: `Run ardia browse commands (agent-browser's command line) in the user's browser, for anything the other tools don't cover: snapshot, click, fill, select, press, wait, scroll, screenshot, eval, reading many pages, site notes. One command per line, run in order in one call; it stops at the first failure. The browser section of your instructions explains how to use it and names references for the rest. With script, code is JavaScript for ardia browse script instead (loops over pages; ardia browse script --help lists its API). To act on Ardia itself (organizing tabs and groups; its commands such as new window, split pane or select tab; settings, shortcuts and themes that should last; userscripts that change how a site looks or behaves on every visit; hooks that run on tab and window events; browsing history and pinned tabs; anything else in the browser or profile through ardia methods and ardia call), read ${resolve(import.meta.dirname, "../references/ardia-app.md")} and use the ardia command in bash.`,
+    description: `Run ardia browse commands (agent-browser's command line) in the user's browser, for anything the other tools don't cover: snapshot, click, fill, select, press, wait, scroll, screenshot, eval, reading many pages, site notes. One command per line, run in order in one call; it stops at the first failure. The browser section of your instructions explains how to use it and names references for the rest. Use script for JavaScript with loops, branching or verification across pages. See ardia browse script --help for its API. To act on Ardia itself (organizing tabs and groups; its commands such as new window, split pane or select tab; settings, shortcuts and themes that should last; userscripts that change how a site looks or behaves on every visit; hooks that run on tab and window events; browsing history and pinned tabs; anything else in the browser or profile through ardia methods and ardia call), read ${resolve(import.meta.dirname, "../references/ardia-app.md")} and use the ardia command in bash.`,
     parameters: Type.Object({
       code: Type.String({ description: "ardia browse commands, one per line, without the `ardia browse` prefix (shell quoting, e.g. fill @e3 \"Ana Ruiz\"); or JavaScript when script is true" }),
       script: Type.Optional(Type.Boolean({ description: "Run code as an ardia browse script (JavaScript) instead of commands" })),
+      closeTabs: Type.Optional(Type.Boolean({ description: "With script, close tabs opened during this run even on failure. Earlier tabs and the chat session stay open. Default false." })),
       // The CLI refuses a script timeout past 10 minutes.
       timeout: Type.Optional(Type.Number({ description: `Seconds a script may run (default ${SCRIPT_TIMEOUT_S}, at most 600)`, minimum: 1, maximum: 600 })),
       out: Type.Optional(Type.String({ description: "With script: file to save its whole return value in (JSON, or a string as is), relative to the working directory; the answer is a short digest. Build deliverables from this file. For commands, put --out <file> on a read, eval, snapshot or get line instead." })),
@@ -240,6 +238,7 @@ export default function (pi: ExtensionAPI) {
     annotations: { destructiveHint: true, openWorldHint: true },
     async execute(_id, params, signal, _onUpdate, ctx) {
       const args = params.script ? ["browse", "script", "--timeout", `${params.timeout ?? SCRIPT_TIMEOUT_S}s`] : ["browse", "batch", "--bail"];
+      if (params.script && params.closeTabs) args.push("--close");
       if (params.script && params.out) args.push(`--out=${params.out}`);
       const run = await ardia(args, { session: chatSession(ctx), input: params.code, signal });
       if (run.code !== 0) throw failure(run, run.code === 2 ? UNREACHABLE : "The command failed.");

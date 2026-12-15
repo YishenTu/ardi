@@ -21,20 +21,19 @@ A failure ends with its code in brackets, `(stale_ref)`, and when one command fi
 ## Tabs, frames and sessions
 
 - `no_session_tab`: the chat has no tab yet. Open one, or pick the user's with `here` or `tab active`.
-- `tab_detached`: Ardia took the tab away mid-command (it closed, crashed or went to sleep). Run the command again; a multi-page `read` already retries that page. `tab_crashed`: `reload` or close it.
+- `tab_detached`: Ardia took the tab away mid-command (it closed, crashed or went to sleep). A multi-page `read` already retries that page. A batch or script retries a detached read-only step once. Check the page before repeating any action. `tab_crashed`: `reload` or close it.
+- `no_frame` on a screenshot or view_image means the window may be covered, minimized or on another desktop. Bring it on screen, or use `tab t3 --show` with the affected tab's id if the user wants it shown, then try again.
+- `cdp_detached` or `cdp_reset` ends a pending `cdp wait`. Check `cdp session` with the same target. Enable the domain again or reattach the child and use its new session id.
 - `frame_gone`: the frame picked with `frame` is gone; `frame main` or pick another. `attaches_unanswered`: Ardia hasn't answered yet; retry, or end the call with `close`.
 - `session_busy`: another command of this chat's is still running; wait for it rather than starting the same work again.
 - `not_own_tab`: the command works only on tabs this chat opened (`perf --reload`, `logpoint`). Open the page with open_tab first.
-- A current Ardia takes input in background tabs. On an older one that doesn't, the open answer says so and actions fail with the fix: `tab t3 --show` brings it forward. Snapshots, `read`, `get`, `eval`, screenshots, `scroll` and `wait` work in the background either way.
 
-## Refused commands and older Ardia
+## Refused commands
 
-- From Ardia 0.2.49 the ardia command is a full DevTools client of Ardia: no DevTools method is held back, and any `cdp` method works. Rules about tabs still apply.
-- An older Ardia keeps it to a short list of methods. There cookies, `state save` (and `state load` of a file with cookies), `set device|geo|offline|headers|credentials|media|permission`, `network route`, `upload`, `download` and `wait --download`, `highlight`, `clipboard`, `trace`, `profiler`, `record`, `stream enable` and other `cdp` methods fail with `policy_refused` naming the method. Don't retry: ask the user to update Ardia, and until then to attach or download the file themselves. Use `screenshot` instead of `record`, and `storage local|session` or `eval` instead of cookies and `state`.
-- `ardia_too_old`: this Ardia's engine lacks a method the command needs; ask the user to update.
-- A refusal that says "which this Ardia allows for the ardia command, but not …" also comes from an older Ardia and is about the tab or address, not the command: it gives the reason. Pick another tab or open a web page.
-- Not in ardia browse at all: connect, install, upgrade, doctor, dashboard, chat, mcp, profiles, confirm/deny, iOS and launch flags (`--headed`, `--profile`, `--proxy`…), since Ardia is the running browser.
+- `policy_refused` with "on the browser target" means Ardia blocks the operation because it affects every profile. This includes `download`, `wait --download`, `set permission` and `clipboard read|write`. An update won't help. Don't retry. Ask the user to save the file or grant the permission themselves. For public text or JSON, use `read --http --raw <url>`.
+- Restrictions "on that target" or "while a private window is open" also persist across updates. Follow the reason given. Pick a different tab when appropriate.
+- Ardia is already running, so launch flags such as `--headed` and `--proxy` are unavailable. If the user specifies a profile, use `tab new --profile "Work" <url>` with its name.
 
 ## Sites the ad blocker blocks
 
-A site that Ardia's built-in ad blocker blocks opens as uBlock Origin's "Page blocked" page, which ardia browse can't attach to, and `open` fails with `net::ERR_BLOCKED_BY_CLIENT` or `net::ERR_ABORTED`. When the user wants that site, run `ardia call sites.allowAds -p site=<host>` in bash (a site, not a public suffix like `co.uk`; it covers its subdomains in every profile), then `open` it again. `sites.adBlocker` lists the trusted sites and `sites.blockAds -p site=<host>` takes one out. An Ardia without these methods answers `unknown_method`, and one that can't make the change yet answers `refused`: then ask the user to turn off Block Ads & Trackers in Site Controls for that site.
+A site that Ardia's built-in ad blocker blocks opens as uBlock Origin's "Page blocked" page, which ardia browse can't attach to, and `open` fails with `net::ERR_BLOCKED_BY_CLIENT` or `net::ERR_ABORTED`. When the user wants that site, run `ardia call sites.allowAds -p site=<host>` in bash (a site, not a public suffix like `co.uk`; it covers its subdomains in every profile), then `open` it again. `sites.adBlocker` lists the trusted sites and `sites.blockAds -p site=<host>` takes one out. If Ardia answers `refused`, ask the user to turn off Block Ads & Trackers in Site Controls for that site.

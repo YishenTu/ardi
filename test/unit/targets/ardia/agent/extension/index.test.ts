@@ -217,6 +217,21 @@ ardiaTest("ardia_exec saves a script's result to the file the agent names", asyn
   expect(calls().at(-1)!.argv).toContain("--out=rows.json");
 });
 
+// Script --close affects only this run. A separate browse close would end the
+// chat's session, including tabs opened before this script.
+ardiaTest("script cleanup is opt-in and scoped to one run in the chat's session", async () => {
+  const ctx = chat("research");
+  const run = (params: object) => tools.ardia_exec.execute("1", params, undefined, undefined, ctx);
+  await run({ script: true, code: "await openTab('https://a.test/')" });
+  await run({ script: true, closeTabs: true, code: "return await (await openTab('https://b.test/')).title()" });
+  const [first, second, ...rest] = calls();
+  expect(first.argv).not.toContain("--close");
+  expect(second.session).toBe(first.session);
+  expect(second.argv.slice(0, 2)).toEqual(["browse", "script"]);
+  expect(second.argv).toContain("--close");
+  expect(rest).toHaveLength(0);
+});
+
 ardiaTest("ardia_exec runs its commands in the browser and reports a failed one as an error", async () => {
   expect(textOf(await tools.ardia_exec.execute("1", { code: "snapshot -i\nclick @e3" }))).toBe("✓ snapshot -i\n✓ click @e3");
   await expect(tools.ardia_exec.execute("2", { code: "click @e404" })).rejects.toThrow("Element not found");
