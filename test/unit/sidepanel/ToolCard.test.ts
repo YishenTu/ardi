@@ -55,6 +55,14 @@ describe("tab results", () => {
     expect(card.querySelector(".tool-output pre")!.textContent).toBe("The body\nline two");
   });
 
+  test("open_tab shows included page content below the link and omits a metadata-only result", () => {
+    const details = { id: "t1", title: "Docs", url: "https://x" };
+    const opened = (result: string) => toolCard(call({ name: "open_tab", details, result }));
+    const header = "Opened t1\nDocs\nhttps://x";
+    expect(opened(header).querySelector(".tool-output")).toBeNull();
+    expect(opened(header + "\n\nPage body").querySelector(".tool-output pre")?.textContent).toBe("Page body");
+  });
+
   test("keeps text that doesn't start with that header", () => {
     const card = toolCard(call({ name: "read_tab", details: { title: "Docs", url: "https://x" }, result: "Docs\nsomething else\n\nbody" }));
     expect(card.querySelector(".tool-output pre")!.textContent).toBe("Docs\nsomething else\n\nbody");

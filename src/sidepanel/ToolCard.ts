@@ -103,8 +103,13 @@ function bodyFor(call: ToolState): Node[] {
     }
     case "tabs":
       return Array.isArray(call.details) ? [tabList(call.details as Tab[])] : result ? [output(result)] : [];
-    case "opened_tab":
-      return details ? [tabList([details])] : [];
+    case "opened_tab": {
+      if (!details) return [];
+      const tab = details as Tab;
+      const header = `Opened ${tab.id}\n${tab.title}\n${tab.url}\n\n`;
+      const body = result.startsWith(header) ? result.slice(header.length) : "";
+      return [tabList([tab]), ...(body.trim() ? [output(body)] : [])];
+    }
     case "tab": {
       if (!details) return result ? [output(result)] : [];
       // The tab row already shows the title and URL from the tool's header.
