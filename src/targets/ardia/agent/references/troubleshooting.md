@@ -22,7 +22,7 @@ A failure ends with its code in brackets, `(stale_ref)`, and when one command fi
 
 - `no_session_tab`: the chat has no tab yet. Open one, or pick the user's with `here` or `tab active`.
 - `tab_detached`: Ardia took the tab away mid-command (it closed, crashed or went to sleep). A multi-page `read` already retries that page. A batch or script retries a detached read-only step once. Check the page before repeating any action. `tab_crashed`: `reload` or close it.
-- `no_frame` on a screenshot or view_image means the window may be covered, minimized or on another desktop. Bring it on screen, or use `tab t3 --show` with the affected tab's id if the user wants it shown, then try again.
+- `no_frame` from screenshot_tab, screenshot or view_image means the window may be covered, minimized or on another desktop. Bring it on screen, or use `tab t3 --show` with the affected tab's id if the user wants it shown, then try again.
 - `cdp_detached` or `cdp_reset` ends a pending `cdp wait`. Check `cdp session` with the same target. Enable the domain again or reattach the child and use its new session id.
 - `frame_gone`: the frame picked with `frame` is gone; `frame main` or pick another. `attaches_unanswered`: Ardia hasn't answered yet; retry, or end the call with `close`.
 - `session_busy`: another command of this chat's is still running; wait for it rather than starting the same work again.

@@ -18,7 +18,7 @@ Run `ardia browse --help-all` in bash for the full catalog or `ardia browse <com
 - `drag @src @dst` puts the source where the target is (`--before`/`--after` picks the side). In a list the answer names its new place (`moved to 5 of 5 (was 4)`), so there's no need to read the list again.
 - `fill-otp <code>` fills a one-time code into split boxes or a one-time-code field. The current code of a saved login (see Signing in), typed only on its own sites: `fill-otp --profile <name>`, or in a script `await page.fillOtp({ profile: "<name>" })`.
 - Input is instant. `--humanize` on a line gives curved mouse paths, human press timing and per-character typing, for sites that reject instant input.
-- `screenshot [sel] shot.webp` (or `.jpg`) saves a smaller file than PNG: the extension picks the format.
+- Use screenshot_tab for an inline viewport image or set `fullPage=true` for the whole scrollable page. Pi may shrink tall images, so use the viewport for fine detail. Both sizes support `annotate=true` for numbered controls with refs that work in ardia_exec. For a file or a single element, use `screenshot [sel] shot.webp` (or `.jpg`) in ardia_exec. The filename extension picks the format.
 - `set viewport <w> <h>` works on a tab this chat opened and never showed, which then stays off-screen (`--show` or `set viewport reset` reloads it at its own size).
 
 ## Reading, in detail

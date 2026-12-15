@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { executable } from "../../../../../support/executables";
 import register from "../../../../../../src/targets/ardia/agent/extension/index";
+
+// The viewport shows the first row of a two-row page.
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+const FULL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAAAAAC86un7AAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC";
 
 // The ardia CLI as the tools see it: `ardia browse` (agent-browser's commands,
 // `--json` answers) and `ardia windows`. `ardia exec` is gone, as in the real
@@ -34,11 +38,23 @@ function answer(line) {
   if (cmd === "eval" && used()[session] === "t3") throw new Error("Page crashed");
   if (cmd === "tab" && arg === "t3") { fs.writeFileSync(USED, JSON.stringify({ ...used(), [session]: arg })); return { tabId: "t3", title: "Broken", url: "https://c.test/" }; }
   if (cmd === "tab" && arg === "list") return { tabs: TABS };
-  if (cmd === "tab" && arg === "active") return tab(TABS[1]);
+  if (cmd === "tab" && arg === "active") return answer(["tab", "t2"]);
   if (cmd === "tab" && arg !== "close") fs.writeFileSync(USED, JSON.stringify({ ...used(), [session]: arg }));
   if (cmd === "tab" && !TABS.some((t) => t.tabId === arg)) throw Object.assign(new Error("No tab " + arg), { code: "tab_not_found", remedy: "ardia browse tab list" });
   if (cmd === "tab") return tab(TABS.find((t) => t.tabId === arg));
   if (cmd === "eval") return { result: "Text of the page" };
+  if (cmd === "screenshot") {
+    const path = line.find(s => s.endsWith(".png"));
+    fs.writeFileSync(__dirname + "/shot-path", path);
+    if (used()[session] === "t3") throw Object.assign(new Error("No picture"), { code: "no_frame" });
+    const full = line.includes("--full");
+    fs.writeFileSync(path, Buffer.from(full ? "${FULL_PNG}" : "${PNG}", "base64"));
+    if (!line.includes("--annotate")) return { path };
+    if (line.includes("--with-snapshot")) throw new Error("Cannot annotate --with-snapshot");
+    const annotations = [{ number: 7, ref: "f1e7", role: "button", name: "Save" }];
+    if (full) annotations.push({ number: 8, ref: "e8", role: "link", name: "Footer" });
+    return { path, annotations };
+  }
   throw new Error("unexpected " + cmd);
 }
 if (argv[0] === "windows") {
@@ -61,6 +77,9 @@ if (argv[0] === "windows") {
     }
     console.log(JSON.stringify(steps));
     process.exit(steps.every((s) => s.success) ? 0 : 1);
+  } else if (lines[0] === "click @f1e7") {
+    if (used()[session] !== "t1") throw new Error("Wrong tab or session");
+    console.log("Clicked Save");
   } else if (lines[0]?.startsWith("tab close ")) {
     const id = lines[0].split(" ")[2];
     const other = Object.entries(used()).find(([s, t]) => s !== session && t === id);
@@ -96,7 +115,7 @@ if (argv[0] === "windows") {
 // Ardia runs on macOS and Linux only; the build skips the target on Windows.
 const ardiaTest = test.skipIf(process.platform === "win32");
 
-type Tool = { name: string; execute: (id: string, params: object, signal?: AbortSignal, onUpdate?: unknown, ctx?: unknown) => Promise<{ content: { type: string; text?: string }[]; details?: unknown }> };
+type Tool = { name: string; execute: (id: string, params: object, signal?: AbortSignal, onUpdate?: unknown, ctx?: unknown) => Promise<{ content: { type: string; text?: string; data?: string; mimeType?: string }[]; details?: unknown }> };
 
 const path = process.env.PATH;
 let tools: Record<string, Tool>;
@@ -137,6 +156,43 @@ ardiaTest("read_tab reads the user's current tab by default, a mentioned tab by 
   const byUrl = await tools.read_tab.execute("2", { url: "https://a.test/" });
   expect(textOf(byUrl)).toStartWith("Page A\nhttps://a.test/\n\n");
   expect(byUrl.details).toMatchObject({ id: "t1" });
+});
+
+ardiaTest("screenshot_tab returns the user's viewport inline and removes the temporary capture", async () => {
+  const shot = await tools.screenshot_tab.execute("1", {});
+  expect(shot.details).toMatchObject({ id: "t2", title: "Page B", url: "https://b.test/" });
+  expect(shot.content).toContainEqual({ type: "image", data: PNG, mimeType: "image/png" });
+  expect(textOf(shot)).not.toContain("Save");
+  expect(existsSync(readFileSync(join(bin, "shot-path"), "utf8"))).toBe(false);
+});
+
+ardiaTest("full-page screenshots include content below the viewport with or without annotations", async () => {
+  const plain = await tools.screenshot_tab.execute("1", { fullPage: true });
+  expect(plain.content).toContainEqual({ type: "image", data: FULL_PNG, mimeType: "image/png" });
+  expect(textOf(plain)).not.toContain("Footer");
+  const labeled = await tools.screenshot_tab.execute("2", { fullPage: true, annotate: true });
+  expect(labeled.content).toContainEqual({ type: "image", data: FULL_PNG, mimeType: "image/png" });
+  expect(textOf(labeled)).toContain('[8] @e8 link "Footer"');
+});
+
+ardiaTest("annotated screenshot refs work in ardia_exec even after a plain screenshot of another tab", async () => {
+  const ctx = chat("visual");
+  const shot = await tools.screenshot_tab.execute("1", { url: "https://a.test/", annotate: true }, undefined, undefined, ctx);
+  expect(textOf(shot)).toContain('[7] @f1e7 button "Save"');
+  expect(shot.content).toContainEqual({ type: "image", data: PNG, mimeType: "image/png" });
+  await tools.screenshot_tab.execute("2", { id: "t2" }, undefined, undefined, ctx);
+  expect(textOf(await tools.ardia_exec.execute("3", { code: "click @f1e7" }, undefined, undefined, ctx))).toBe("Clicked Save");
+});
+
+ardiaTest("a failed screenshot preserves the CLI error and removes its temporary directory", async () => {
+  await expect(tools.screenshot_tab.execute("1", { id: "t3" })).rejects.toThrow("No picture (no_frame)");
+  const file = readFileSync(join(bin, "shot-path"), "utf8");
+  expect(existsSync(dirname(file))).toBe(false);
+});
+
+ardiaTest("an annotated screenshot cannot run a tab command through its id", async () => {
+  await expect(tools.screenshot_tab.execute("1", { id: "close", annotate: true })).rejects.toThrow("tab id");
+  expect(existsSync(join(bin, "calls.log"))).toBe(false);
 });
 
 // The read-only tools switch tabs in a session of their own; a tab they read
