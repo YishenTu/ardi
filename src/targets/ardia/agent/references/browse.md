@@ -2,12 +2,21 @@
 
 Run `ardia browse --help-all` in bash for the full catalog or `ardia browse <command> --help` for one command's flags.
 
+## Tabs and layout
+
+- `tab list --profile "Work"` filters by profile name or id. `tab focus t3` brings the tab and its window to the front. Plain `tab t3` selects it for commands without changing the user's view.
+- `tab clone [--tab t3]` selects a copy owned by this chat. It defaults to the focused window's active tab. Use `--foreground` to show the copy. Where cloning is unavailable, `--fresh` loads the address without copying page state.
+- `check-layout` reports horizontal overflow, overflowing containers and possibly empty SVGs in the main document. It checks up to 5,000 elements and lists up to 10 results per category.
+- `pdf report.pdf --format a4 --landscape` saves the session tab with backgrounds. Omit both flags to prefer the page's CSS paper size.
+- Use explicit durations such as `--timeout 30s` for `read`, `read-urls` and `wait`. Bare numbers mean milliseconds for `read` and `wait`, but seconds per address for `read-urls`.
+
 ## Selectors and lines
 
 - Selectors take CSS, `@e3`, `text=Save`, `role=button[name="Save"]`, `li:has-text("Ana")` and `li >> nth=2`. A plain label, name or placeholder works as the selector for fill, select, check and uncheck (`fill "Full name" "Ana Ruiz"`).
 - A line can carry its own flags (`click @e10 --no-changes`).
 - To look without acting: `find role button text --name Save` or `find role button is visible --name Save`. `find label "Terms" is checked` checks a box's state, and `is visible|enabled|checked <sel>` checks any element's. `snapshot find <query | /pattern/>` prints matching snapshot lines with 3 lines around each and where they sit.
 - `snapshot -i -u` adds link URLs; `snapshot -i --full` lists everything again instead of only what changed. `snapshot -i --fold` folds repeated rows (a list's items, a table's lines) into one line each and keeps every ref; `--cached` reuses the last snapshot when the page hasn't changed.
+- Repeated `snapshot -i` and `snapshot -i --fold` show changes. Plain `snapshot` prints the whole tree. Use `snapshot --diff` for changes or `--diff-new` for additions.
 - `open <url> --with-snapshot` (with `--read` too) answers with the new page's folded interactive snapshot, so its refs are ready without another call.
 - `wait --text <t>` matches a substring (`--exact` the whole trimmed text); `wait --regex <re>` tests a regular expression; either can take a selector first to watch one element. `wait --load` defaults to `load` and also accepts `domcontentloaded` or `networkidle`.
 
@@ -15,6 +24,7 @@ Run `ardia browse --help-all` in bash for the full catalog or `ardia browse <com
 
 - `fill` on a spreadsheet grid cell opens the cell's editor, sets it, commits and prints the new value (`… 250 (was 150)`): put every cell in one call. `edit-cell <cell> <value>` does the same in one step; `--commit tab` commits with Tab.
 - `select` on a typeahead or chip input types each value and clicks the match (`select @e5 "Priya Raman" alex@example.com`). On a `<select>` whose options share a value or label, `select <sel> --index 2` picks by 0-based position.
+- `mouse click-batch 10,20 50,20` clicks up to 256 viewport points in one gesture. `mouse stroke 10,20 30,40 50,20` presses at the first point and releases at the last.
 - `drag @src @dst` puts the source where the target is (`--before`/`--after` picks the side). In a list the answer names its new place (`moved to 5 of 5 (was 4)`), so there's no need to read the list again.
 - `fill-otp <code>` fills a one-time code into split boxes or a one-time-code field. The current code of a saved login (see Signing in), typed only on its own sites: `fill-otp --profile <name>`, or in a script `await page.fillOtp({ profile: "<name>" })`.
 - Input is instant. `--humanize` on a line gives curved mouse paths, human press timing and per-character typing, for sites that reject instant input.

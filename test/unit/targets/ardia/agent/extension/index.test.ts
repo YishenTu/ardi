@@ -355,6 +355,22 @@ ardiaTest("ardia_exec saves a script's result to the file the agent names", asyn
   expect(calls().at(-1)!.argv).toContain("--out=rows.json");
 });
 
+ardiaTest("REPL calls share handles within a chat and only requested inputs bring tabs forward", async () => {
+  const run = (id: string, params: object) => tools.ardia_exec.execute("1", params, undefined, undefined, chat(id));
+  await run("a", { repl: true, code: "const p = await openTab('https://a.test/')" });
+  await run("a", { repl: true, show: true, code: "await p.click('button')" });
+  await run("b", { repl: true, code: "return tabs.length" });
+  const [open, click, other] = calls();
+  for (const { argv } of [open, click, other]) {
+    expect(argv.slice(0, 2)).toEqual(["browse", "script"]);
+    expect(argv).toContain("--repl");
+  }
+  expect(click.session).toBe(open.session);
+  expect(other.session).not.toBe(open.session);
+  expect(open.argv).not.toContain("--show");
+  expect(click.argv).toContain("--show");
+});
+
 // Script --close affects only this run. A separate browse close would end the
 // chat's session, including tabs opened before this script.
 ardiaTest("script cleanup is opt-in and scoped to one run in the chat's session", async () => {
@@ -364,6 +380,7 @@ ardiaTest("script cleanup is opt-in and scoped to one run in the chat's session"
   await run({ script: true, closeTabs: true, code: "return await (await openTab('https://b.test/')).title()" });
   const [first, second, ...rest] = calls();
   expect(first.argv).not.toContain("--close");
+  expect(first.argv).not.toContain("--repl");
   expect(second.session).toBe(first.session);
   expect(second.argv.slice(0, 2)).toEqual(["browse", "script"]);
   expect(second.argv).toContain("--close");
