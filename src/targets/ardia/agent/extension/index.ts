@@ -329,8 +329,10 @@ export default function (pi: ExtensionAPI) {
     label: "Run in browser",
     description: `Run ardia browse commands (agent-browser's command line) in the user's browser, for anything the other tools don't cover: snapshot, click, fill, select, press, wait, scroll, saving screenshots to files, eval, reading many pages, site notes. One command per line, run in order in one call; it stops at the first failure. The browser section of your instructions explains how to use it and names references for the rest. Use script for JavaScript with loops, branching or verification across pages. See ardia browse script --help for its API. To act on Ardia itself (organizing tabs and groups; its commands such as new window, split pane or select tab; settings, shortcuts and themes that should last; userscripts that change how a site looks or behaves on every visit; hooks that run on tab and window events; browsing history and pinned tabs; anything else in the browser or profile through ardia methods and ardia call), read ${resolve(import.meta.dirname, "../references/ardia-app.md")} and use the ardia command in bash.`,
     parameters: Type.Object({
-      code: Type.String({ description: "ardia browse commands, one per line, without the `ardia browse` prefix (shell quoting, e.g. fill @e3 \"Ana Ruiz\"); or JavaScript when script is true" }),
+      code: Type.String({ description: "ardia browse commands, one per line, without the `ardia browse` prefix (shell quoting, e.g. fill @e3 \"Ana Ruiz\"); or JavaScript when script or repl is true" }),
       script: Type.Optional(Type.Boolean({ description: "Run code as an ardia browse script (JavaScript) instead of commands" })),
+      repl: Type.Optional(Type.Boolean({ description: "Run JavaScript with variables and tab handles shared across REPL calls in this chat. Implies script." })),
+      show: Type.Optional(Type.Boolean({ description: "With script or repl, bring each tab to the front before input. Switches the user's view. Default false." })),
       closeTabs: Type.Optional(Type.Boolean({ description: "With script, close tabs opened during this run even on failure. Earlier tabs and the chat session stay open. Default false." })),
       // The CLI refuses a script timeout past 10 minutes.
       timeout: Type.Optional(Type.Number({ description: `Seconds a script may run (default ${SCRIPT_TIMEOUT_S}, at most 600)`, minimum: 1, maximum: 600 })),
@@ -338,9 +340,14 @@ export default function (pi: ExtensionAPI) {
     }),
     annotations: { destructiveHint: true, openWorldHint: true },
     async execute(_id, params, signal, _onUpdate, ctx) {
-      const args = params.script ? ["browse", "script", "--timeout", `${params.timeout ?? SCRIPT_TIMEOUT_S}s`] : ["browse", "batch", "--bail"];
-      if (params.script && params.closeTabs) args.push("--close");
-      if (params.script && params.out) args.push(`--out=${params.out}`);
+      const script = params.script || params.repl;
+      const args = script ? ["browse", "script", "--timeout", `${params.timeout ?? SCRIPT_TIMEOUT_S}s`] : ["browse", "batch", "--bail"];
+      if (script) {
+        if (params.repl) args.push("--repl");
+        if (params.show) args.push("--show");
+        if (params.closeTabs) args.push("--close");
+        if (params.out) args.push(`--out=${params.out}`);
+      }
       const run = await ardia(args, { session: chatSession(ctx), input: params.code, signal });
       if (run.code !== 0) throw failure(run, run.code === 2 ? UNREACHABLE : "The command failed.");
       // stderr carries notices such as which tab a session took.

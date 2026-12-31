@@ -2,6 +2,12 @@
 
 Use ardia_exec with `script=true` to loop, branch, extract and verify in one call. Run `ardia browse script --help` in bash for the API.
 
+## Working across calls
+
+Use `repl=true` for JavaScript that needs the same variables, helpers or tab handles on later REPL calls in this chat. Pick a tab first because `page` can adopt the user's active tab when none is selected. For example, run `const p = await openTab(url)` with the requested URL, then `return await p.title()` in a later call. Filter large results stored as `$out1`, `$out2`, etc. in the next call. Plain `script=true` calls can share data through `state`.
+
+If input requires a visible tab and the user wants it shown, pass `{ show: true }` to `openTab` for that tab, or set ardia_exec's `show=true` to bring each target to the front before input during this call.
+
 ## The API
 
 - Every `page.*` call is a browse command on the chat's session, with its tab and refs: goto, back, reload, click, dblclick, fill, type, focus, press, keyboard(text), select, check, hover, scroll(direction, pixels), text(sel), value(sel), attr(sel, name), count(sel), visible(sel), url(), title(), links(pattern), snapshot('-i -s main'), wait({ text, url, load, fn }), evaluate(fn, ...args).
@@ -10,6 +16,8 @@ Use ardia_exec with `script=true` to loop, branch, extract and verify in one cal
 - `page.$$eval(sel, fn, ...args)` hands fn every match (`page.$eval` the first): the quickest way to a whole list.
 - Playwright-style locators: `page.getByRole('button', { name: 'Save' })`, `getByLabel`, `getByText`, `getByPlaceholder`, `getByTestId` and `page.locator(sel)`, narrowed with `.filter({ hasText })`, `.first()`, `.nth(i)`. A string `name` or text already matches case-insensitively by substring. They act (`.click()`, `.fill(v)`, `.selectOption(v)`, `.check()`, `.press(key)`) and read (`.text()`, `.inputValue()`, `.getAttribute(name)`, `.count()`, `.isVisible()`; `.allTexts()`, `.allAttrs(name)`, `.allValues()` read up to 1,000 matches in one call: compare with `.count()`).
 - `page.form()` returns the visible fields (up to 200; `more` says when there are others) and submit buttons, each with a ref to act on as `'@' + field.ref`; `page.query(sel, { fields: { name: 'h2', url: 'a@href' } })` returns cards or a table as rows.
+- `await p.form({ all: true })` includes hidden fields. Add `scroll: true` to discover lazy sections and restore the scroll position.
+- `await p.mouse.clickBatch([[10, 20], [50, 20]])` clicks both points. `await p.mouse.stroke(points)` drags along a path. Both take an optional second argument with `button` and `delayMs`.
 - Reads (text, attr, evaluate, $eval, $$eval, read) run together under `Promise.all`; actions on one tab run one at a time, in order, but actions on different tabs can run at once: await each in turn when one depends on another.
 - `page.frames()` lists frames (url, name, main), each with evaluate, $eval and $$eval.
 - The global `read({ links: '/p/', selector: 'main' })` or `read(urls)` returns rows `{url, finalUrl, title, status, text}` (with `error` when a page failed) to filter before returning. `page.read()` returns the session tab's text as a string.
@@ -30,6 +38,7 @@ return await withTabs(urls, pages => Promise.all(pages.map(async p => ({
 ```
 
 - For tabs you open directly with `openTab(url)` or `openTabs(urls)`, set ardia_exec's `closeTabs=true` to clean up this run even on failure. This passes `script --close` and leaves earlier tabs and the chat session intact. Omit it to keep tabs for later. Never call `browse('close')` inside a script.
+- To keep only selected results from this run, set `closeTabs=true` and call `await keepTabs(p)` on a handle from `openTab`. The script helper `await closeTabs({ keep: [p] })` has wider scope. It can close other managed tabs from earlier calls in this session.
 - Use `attachTab(idOrUrl)` or `attachActiveTab()` when the task concerns an existing tab. Leave the user's tabs open and on their original pages unless asked to change them.
 
 ## Events and context

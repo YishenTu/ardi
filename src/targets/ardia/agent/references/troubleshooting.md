@@ -5,6 +5,8 @@ A failure ends with its code in brackets, `(stale_ref)`, and when one command fi
 ## Input and elements
 
 - `input_not_delivered`, or an outcome reported unknown (`outcome_unknown`): check the page before retrying, and never repeat a submit blindly. `target_replaced`: the page redrew the element first; find it again.
+- For `reason: "no_frames"`, the page isn't drawing. Ask the user to wake the display or unlock the Mac. Check the page before retrying input.
+- For `tab_hidden`, if the user wants the tab shown, use `tab t3 --show` or set `show=true` on the next script or REPL call. Resume at the failed step after checking what ran.
 - `covered by <…>` (`covered`): act on the covering element first (close the dialog or editor), then retry. A click already dismisses cookie banners and scrolls past sticky headers by itself.
 - A field that ignores `fill`: `focus @e1`, then `keyboard inserttext "text"` (`keyboard type` for keystrokes). With nothing focused, `keyboard inserttext` fails with `input_not_delivered`.
 - `find role` with several matches clicks nothing and lists them with refs: use the one you mean, or add `--nth <n>` (from 0). One that matches nothing names the closest name and its ref when one is close.

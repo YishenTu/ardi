@@ -72,6 +72,8 @@ ardia pinned --json
 
 ## Settings and themes
 
+Run `ardia config path` to locate the folder containing `config.json` and `hooks.json`. On Linux it follows `XDG_CONFIG_HOME` when set. The paths below assume the default folder.
+
 When the user wants a setting changed for good, edit `~/.config/ardia/config.json` with `ardia config` instead of clicking through Settings. Ardia reads the file at launch and whenever it changes, and never writes it; these commands don't need Ardia running.
 
 ```sh
